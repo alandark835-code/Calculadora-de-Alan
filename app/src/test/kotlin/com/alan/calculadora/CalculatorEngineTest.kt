@@ -58,6 +58,9 @@ fun main() {
     converterVolume()
     converterSpeedTime()
     converterPressureEnergyData()
+    personalizationColors()
+    personalizationColumns()
+    personalizationInvalidColor()
     println("CalculatorEngineTest: OK")
 }
 
@@ -445,6 +448,43 @@ private fun converterPressureEnergyData() {
     assertClose(100000.0, UnitConverter.convertPressure(1.0, "bar", "Pa"))
     assertClose(3600000.0, UnitConverter.convertEnergy(1.0, "kWh", "J"))
     assertClose(1000000.0, UnitConverter.convertData(1.0, "MB", "B"))
+}
+
+private fun personalizationColors() {
+    if (Personalization.parseHexColor("#00696D") != 0xFF00696D.toInt()) {
+        throw AssertionError("Color de acento no válido")
+    }
+    assertEquals("#00696D", Personalization.colorToHex(0xFF00696D.toInt()))
+    if (Personalization.parseHexColor("FFFFFF") != 0xFFFFFFFF.toInt()) {
+        throw AssertionError("Color blanco no válido")
+    }
+}
+
+private fun personalizationColumns() {
+    if (Personalization.columns(2) != 2 || Personalization.columns(4) != 4) {
+        throw AssertionError("Columnas no válidas")
+    }
+    var thrown = false
+    try {
+        Personalization.columns(1)
+    } catch (_: IllegalArgumentException) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("La validación de columnas no funciono")
+    }
+}
+
+private fun personalizationInvalidColor() {
+    var thrown = false
+    try {
+        Personalization.parseHexColor("#12")
+    } catch (_: IllegalArgumentException) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("El color inválido no fue detectado")
+    }
 }
 
 private fun assertClose(expected: Double, actual: Double) {

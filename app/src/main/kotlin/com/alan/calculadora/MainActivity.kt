@@ -2,6 +2,9 @@ package com.alan.calculadora
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -13,12 +16,14 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -44,6 +49,21 @@ class MainActivity : Activity() {
     private var autoTheme = false
     private var lockEnabled = false
     private var lockPin = ""
+    private var accentColor = 0xFF00696D.toInt()
+    private var backgroundMode = 0
+    private var backgroundColor = 0xFFFFFFFF.toInt()
+    private var buttonColumns = 4
+    private var buttonOrderMode = 0
+    private var fontSizeMode = 1
+    private var spacingMode = 1
+    private var soundEnabled = false
+    private var hapticEnabled = false
+    private var gestureLeftAction = "clear"
+    private var gestureRightAction = "copy"
+    private var widgetColor = 0xFF00696D.toInt()
+    private var widgetShowResult = true
+    private var oneHandedMode = false
+    private var toneGenerator: ToneGenerator? = null
     private var scientificMode = false
     private val history = ArrayList<String>()
     private val variables = HashMap<String, Double>()
@@ -59,6 +79,23 @@ class MainActivity : Activity() {
         autoTheme = preferences.getBoolean("auto_theme", false)
         lockEnabled = preferences.getBoolean("lock_enabled", false)
         lockPin = preferences.getString("lock_pin", "") ?: ""
+        accentColor = Personalization.parseHexColor(preferences.getString("accent_color", "#00696D") ?: "#00696D")
+        backgroundMode = preferences.getInt("background_mode", 0)
+        backgroundColor = Personalization.parseHexColor(preferences.getString("background_color", "#FFFFFF") ?: "#FFFFFF")
+        buttonColumns = Personalization.columns(preferences.getInt("button_columns", 4))
+        buttonOrderMode = preferences.getInt("button_order_mode", 0)
+        fontSizeMode = preferences.getInt("font_size_mode", 1)
+        spacingMode = preferences.getInt("spacing_mode", 1)
+        soundEnabled = preferences.getBoolean("sound_enabled", false)
+        hapticEnabled = preferences.getBoolean("haptic_enabled", false)
+        gestureLeftAction = preferences.getString("gesture_left", "clear") ?: "clear"
+        gestureRightAction = preferences.getString("gesture_right", "copy") ?: "copy"
+        widgetColor = Personalization.parseHexColor(preferences.getString("widget_color", "#00696D") ?: "#00696D")
+        widgetShowResult = preferences.getBoolean("widget_show_result", true)
+        oneHandedMode = preferences.getBoolean("one_handed_mode", false)
+        if (soundEnabled) {
+            toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+        }
         if (autoTheme) {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             themeMode = if (hour >= 6 && hour < 18) 0 else 1
@@ -78,6 +115,13 @@ class MainActivity : Activity() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(dp(12), dp(12), dp(12), dp(12))
+        when (backgroundMode) {
+            1 -> root.setBackgroundColor(backgroundColor)
+            2 -> root.setBackground(GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(backgroundColor, accentColor)))
+        }
+        if (oneHandedMode) {
+            root.gravity = Gravity.BOTTOM
+        }
         scrollView.addView(root)
 
         val topBar = LinearLayout(this)
@@ -89,9 +133,17 @@ class MainActivity : Activity() {
         addTopButton(topBar, t("copy"), ACTION_COPY)
         addTopButton(topBar, t("more"), ACTION_MORE)
 
+        val fontScale = when (fontSizeMode) {
+            0 -> 0.8f
+            1 -> 1.0f
+            2 -> 1.2f
+            3 -> 1.4f
+            else -> 1.0f
+        }
         expressionView = TextView(this)
         expressionView.contentDescription = "Expresión actual"
-        expressionView.textSize = if (presentationMode) 24f else 18f
+        expressionView.setTextColor(accentColor)
+        expressionView.textSize = (if (presentationMode) 24f else 18f) * fontScale
         expressionView.gravity = Gravity.END
         expressionView.isSingleLine = true
         expressionView.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -99,7 +151,8 @@ class MainActivity : Activity() {
 
         display = TextView(this)
         display.contentDescription = "Resultado"
-        display.textSize = if (presentationMode) 56f else 42f
+        display.setTextColor(accentColor)
+        display.textSize = (if (presentationMode) 56f else 42f) * fontScale
         display.gravity = Gravity.END or Gravity.BOTTOM
         display.isSingleLine = true
         display.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -155,65 +208,73 @@ class MainActivity : Activity() {
 
     private fun buildGrid() {
         grid.removeAllViews()
-        grid.rowCount = if (scientificMode) 7 else 5
-        if (scientificMode) {
-            addButton(grid, 0, 0, 1, "C")
-            addButton(grid, 0, 1, 1, "⌫")
-            addButton(grid, 0, 2, 1, "%")
-            addButton(grid, 0, 3, 1, "÷")
-            addButton(grid, 1, 0, 1, "√")
-            addButton(grid, 1, 1, 1, "x²")
-            addButton(grid, 1, 2, 1, "xʸ")
-            addButton(grid, 1, 3, 1, "π")
-            addButton(grid, 2, 0, 1, "sin")
-            addButton(grid, 2, 1, 1, "cos")
-            addButton(grid, 2, 2, 1, "tan")
-            addButton(grid, 2, 3, 1, "log")
-            addButton(grid, 3, 0, 1, "7")
-            addButton(grid, 3, 1, 1, "8")
-            addButton(grid, 3, 2, 1, "9")
-            addButton(grid, 3, 3, 1, "×")
-            addButton(grid, 4, 0, 1, "4")
-            addButton(grid, 4, 1, 1, "5")
-            addButton(grid, 4, 2, 1, "6")
-            addButton(grid, 4, 3, 1, "−")
-            addButton(grid, 5, 0, 1, "1")
-            addButton(grid, 5, 1, 1, "2")
-            addButton(grid, 5, 2, 1, "3")
-            addButton(grid, 5, 3, 1, "+")
-            addButton(grid, 6, 0, 2, "0")
-            addButton(grid, 6, 2, 1, ".")
-            addButton(grid, 6, 3, 1, "=")
+        grid.columnCount = buttonColumns
+        val labels = if (scientificMode) {
+            listOf("C", "⌫", "%", "÷", "√", "x²", "xʸ", "π", "sin", "cos", "tan", "log", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "=")
         } else {
-            addButton(grid, 0, 0, 1, "C")
-            addButton(grid, 0, 1, 1, "⌫")
-            addButton(grid, 0, 2, 1, "%")
-            addButton(grid, 0, 3, 1, "÷")
-            addButton(grid, 1, 0, 1, "7")
-            addButton(grid, 1, 1, 1, "8")
-            addButton(grid, 1, 2, 1, "9")
-            addButton(grid, 1, 3, 1, "×")
-            addButton(grid, 2, 0, 1, "4")
-            addButton(grid, 2, 1, 1, "5")
-            addButton(grid, 2, 2, 1, "6")
-            addButton(grid, 2, 3, 1, "−")
-            addButton(grid, 3, 0, 1, "1")
-            addButton(grid, 3, 1, 1, "2")
-            addButton(grid, 3, 2, 1, "3")
-            addButton(grid, 3, 3, 1, "+")
-            addButton(grid, 4, 0, 2, "0")
-            addButton(grid, 4, 2, 1, ".")
-            addButton(grid, 4, 3, 1, "=")
+            listOf("C", "⌫", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "=")
         }
+        val orderedLabels = when (buttonOrderMode) {
+            1 -> {
+                val result = ArrayList<String>()
+                val operators = listOf("C", "⌫", "%", "÷", "×", "−", "+", "=", ".")
+                for (label in operators) {
+                    if (labels.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                for (label in labels) {
+                    if (!operators.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                result
+            }
+            2 -> {
+                val result = ArrayList<String>()
+                val operators = listOf("C", "⌫", "%", "÷", "×", "−", "+", "=", ".")
+                for (label in labels) {
+                    if (!operators.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                for (label in operators) {
+                    if (labels.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                result
+            }
+            else -> labels
+        }
+        for (i in orderedLabels.indices) {
+            val row = i / buttonColumns
+            val column = i % buttonColumns
+            addButton(grid, row, column, 1, orderedLabels[i])
+        }
+        grid.rowCount = (orderedLabels.size + buttonColumns - 1) / buttonColumns
     }
 
     private fun addButton(grid: GridLayout, row: Int, column: Int, span: Int, label: String) {
         val button = Button(this)
         button.text = label
         button.contentDescription = label
-        button.textSize = if (presentationMode) 32f else 24f
+        val fontScale = when (fontSizeMode) {
+            0 -> 0.8f
+            1 -> 1.0f
+            2 -> 1.2f
+            3 -> 1.4f
+            else -> 1.0f
+        }
+        button.textSize = (if (presentationMode) 32f else 24f) * fontScale
         button.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
+                if (soundEnabled) {
+                    toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP)
+                }
+                if (hapticEnabled) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
                 handleClick((view as Button).text.toString())
             }
         })
@@ -222,8 +283,14 @@ class MainActivity : Activity() {
         params.rowSpec = GridLayout.spec(row)
         params.columnSpec = GridLayout.spec(column, span, 1f)
         params.width = 0
-        params.height = dp(64)
-        params.setMargins(dp(4), dp(4), dp(4), dp(4))
+        params.height = if (oneHandedMode) dp(80) else dp(64)
+        val spacing = when (spacingMode) {
+            0 -> 2
+            1 -> 4
+            2 -> 8
+            else -> 4
+        }
+        params.setMargins(dp(spacing), dp(spacing), dp(spacing), dp(spacing))
         grid.addView(button, params)
     }
 
@@ -321,7 +388,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas", "Presentación", "Tema automático", "Bloqueo")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas", "Presentación", "Tema automático", "Bloqueo", "Personalizar")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -347,6 +414,7 @@ class MainActivity : Activity() {
                         17 -> this@MainActivity.togglePresentationMode()
                         18 -> this@MainActivity.toggleAutoTheme()
                         19 -> this@MainActivity.showLockSettingsDialog()
+                        20 -> this@MainActivity.showCustomizationDialog()
                     }
                 }
             })
@@ -596,6 +664,175 @@ class MainActivity : Activity() {
         })
     }
 
+    override fun onDestroy() {
+        toneGenerator?.release()
+        toneGenerator = null
+        super.onDestroy()
+    }
+
+    private fun addCustomizationLabel(container: LinearLayout, text: String) {
+        val textView = TextView(this)
+        textView.text = text
+        textView.setPadding(dp(8), dp(8), dp(8), dp(0))
+        container.addView(textView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun addCustomizationSpinner(container: LinearLayout, options: Array<CharSequence>, selected: Int): Spinner {
+        val spinner = Spinner(this)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        if (selected in options.indices) {
+            spinner.setSelection(selected)
+        }
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return spinner
+    }
+
+    private fun addCustomizationCheckBox(container: LinearLayout, text: String, checked: Boolean): CheckBox {
+        val checkBox = CheckBox(this)
+        checkBox.text = text
+        checkBox.isChecked = checked
+        container.addView(checkBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return checkBox
+    }
+
+    private fun addCustomizationColorInput(container: LinearLayout, hint: String, value: String): EditText {
+        val input = EditText(this)
+        input.hint = hint
+        input.setText(value)
+        input.inputType = InputType.TYPE_CLASS_TEXT
+        input.isSingleLine = true
+        container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return input
+    }
+
+    private fun gestureActionIndex(action: String): Int {
+        return when (action) {
+            "clear" -> 0
+            "copy" -> 1
+            "mode" -> 2
+            "none" -> 3
+            else -> 0
+        }
+    }
+
+    private fun gestureActionFromIndex(index: Int): String {
+        return when (index) {
+            0 -> "clear"
+            1 -> "copy"
+            2 -> "mode"
+            3 -> "none"
+            else -> "clear"
+        }
+    }
+
+    private fun showCustomizationDialog() {
+        val scroll = ScrollView(this)
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+        scroll.addView(container)
+
+        addCustomizationLabel(container, "Color de acento")
+        val accentInput = addCustomizationColorInput(container, "#00696D", Personalization.colorToHex(accentColor))
+
+        addCustomizationLabel(container, "Fondo")
+        val backgroundModeSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Tema predeterminado", "Color sólido", "Degradado"), backgroundMode)
+        val backgroundInput = addCustomizationColorInput(container, "Color de fondo", Personalization.colorToHex(backgroundColor))
+
+        addCustomizationLabel(container, "Columnas")
+        val columnsSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("2", "3", "4"), buttonColumns - 2)
+
+        addCustomizationLabel(container, "Orden de botones")
+        val orderSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Estándar", "Operadores primero", "Números primero"), buttonOrderMode)
+
+        addCustomizationLabel(container, "Tamaño de fuente")
+        val fontSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Pequeña", "Normal", "Grande", "Extra grande"), fontSizeMode)
+
+        addCustomizationLabel(container, "Espaciado")
+        val spacingSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Compacto", "Normal", "Amplio"), spacingMode)
+
+        val soundCheck = addCustomizationCheckBox(container, "Sonido al presionar", soundEnabled)
+        val hapticCheck = addCustomizationCheckBox(container, "Vibración al presionar", hapticEnabled)
+
+        addCustomizationLabel(container, "Gestos")
+        val gestureLeftSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Borrar", "Copiar", "Cambiar modo", "Nada"), gestureActionIndex(gestureLeftAction))
+        val gestureRightSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Borrar", "Copiar", "Cambiar modo", "Nada"), gestureActionIndex(gestureRightAction))
+
+        addCustomizationLabel(container, "Widget")
+        val widgetColorInput = addCustomizationColorInput(container, "Color del widget", Personalization.colorToHex(widgetColor))
+        val widgetShowCheck = addCustomizationCheckBox(container, "Mostrar resultado en el widget", widgetShowResult)
+        val oneHandedCheck = addCustomizationCheckBox(container, "Modo una mano", oneHandedMode)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Personalizar")
+            .setView(scroll)
+            .setPositiveButton("Aplicar", null)
+            .setNegativeButton("Restaurar", null)
+            .setNeutralButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    accentColor = Personalization.parseHexColor(accentInput.text.toString())
+                    backgroundMode = backgroundModeSpinner.selectedItemPosition
+                    backgroundColor = Personalization.parseHexColor(backgroundInput.text.toString())
+                    buttonColumns = Personalization.columns(columnsSpinner.selectedItemPosition + 2)
+                    buttonOrderMode = orderSpinner.selectedItemPosition
+                    fontSizeMode = fontSpinner.selectedItemPosition
+                    spacingMode = spacingSpinner.selectedItemPosition
+                    soundEnabled = soundCheck.isChecked
+                    hapticEnabled = hapticCheck.isChecked
+                    gestureLeftAction = gestureActionFromIndex(gestureLeftSpinner.selectedItemPosition)
+                    gestureRightAction = gestureActionFromIndex(gestureRightSpinner.selectedItemPosition)
+                    widgetColor = Personalization.parseHexColor(widgetColorInput.text.toString())
+                    widgetShowResult = widgetShowCheck.isChecked
+                    oneHandedMode = oneHandedCheck.isChecked
+                    preferences.edit()
+                        .putString("accent_color", Personalization.colorToHex(accentColor))
+                        .putInt("background_mode", backgroundMode)
+                        .putString("background_color", Personalization.colorToHex(backgroundColor))
+                        .putInt("button_columns", buttonColumns)
+                        .putInt("button_order_mode", buttonOrderMode)
+                        .putInt("font_size_mode", fontSizeMode)
+                        .putInt("spacing_mode", spacingMode)
+                        .putBoolean("sound_enabled", soundEnabled)
+                        .putBoolean("haptic_enabled", hapticEnabled)
+                        .putString("gesture_left", gestureLeftAction)
+                        .putString("gesture_right", gestureRightAction)
+                        .putString("widget_color", Personalization.colorToHex(widgetColor))
+                        .putBoolean("widget_show_result", widgetShowResult)
+                        .putBoolean("one_handed_mode", oneHandedMode)
+                        .apply()
+                    dialog.dismiss()
+                    recreate()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los colores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                resetCustomization()
+                dialog.dismiss()
+            }
+        })
+    }
+
+    private fun resetCustomization() {
+        val keys = listOf(
+            "accent_color", "background_mode", "background_color", "button_columns", "button_order_mode",
+            "font_size_mode", "spacing_mode", "sound_enabled", "haptic_enabled", "gesture_left",
+            "gesture_right", "widget_color", "widget_show_result", "one_handed_mode"
+        )
+        for (key in keys) {
+            preferences.edit().remove(key).apply()
+        }
+        recreate()
+    }
+
     private fun togglePresentationMode() {
         presentationMode = !presentationMode
         preferences.edit().putBoolean("presentation_mode", presentationMode).apply()
@@ -681,6 +918,23 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun performGestureAction(action: String) {
+        when (action) {
+            "clear" -> {
+                engine.clear()
+                updateDisplays()
+            }
+            "copy" -> copyResult()
+            "mode" -> {
+                scientificMode = !scientificMode
+                scientificButton.text = if (scientificMode) t("basic") else t("scientific")
+                buildGrid()
+            }
+            "none" -> {
+            }
+        }
+    }
+
     private fun setupGestures(view: View) {
         var startX = 0f
         var startY = 0f
@@ -699,12 +953,7 @@ class MainActivity : Activity() {
                         val dy = event.y - startY
                         val duration = System.currentTimeMillis() - startTime
                         if (duration < 500 && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 100) {
-                            if (dx < 0) {
-                                engine.clear()
-                                updateDisplays()
-                            } else {
-                                copyResult()
-                            }
+                            performGestureAction(if (dx < 0) gestureLeftAction else gestureRightAction)
                             return true
                         }
                     }
