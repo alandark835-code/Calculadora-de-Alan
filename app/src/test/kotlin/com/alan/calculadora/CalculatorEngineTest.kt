@@ -49,6 +49,9 @@ fun main() {
     derivativeCalculation()
     integralCalculation()
     integralSine()
+    voiceParserNumbers()
+    voiceParserOperators()
+    voiceParserAccents()
     println("CalculatorEngineTest: OK")
 }
 
@@ -393,6 +396,20 @@ private fun integralCalculation() {
 private fun integralSine() {
     val result = Calculus.integral("sin(x)", "x", 0.0, 180.0, 1000, emptyMap(), emptyMap())
     assertClose(360.0 / Math.PI, result)
+}
+
+private fun voiceParserNumbers() {
+    assertEquals("2 + 3", VoiceParser.parse("dos mas tres"))
+    assertEquals("5 * 2", VoiceParser.parse("cinco por dos"))
+}
+
+private fun voiceParserOperators() {
+    assertEquals("10 / 2", VoiceParser.parse("diez entre dos"))
+    assertEquals("9 - 4", VoiceParser.parse("nueve menos cuatro"))
+}
+
+private fun voiceParserAccents() {
+    assertEquals("16 + 1", VoiceParser.parse("dieciséis mas uno"))
 }
 
 private fun assertClose(expected: Double, actual: Double) {

@@ -2,12 +2,15 @@ package com.alan.calculadora
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -22,6 +25,8 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.ArrayList
 
 class MainActivity : Activity() {
@@ -36,6 +41,7 @@ class MainActivity : Activity() {
     private val history = ArrayList<String>()
     private val variables = HashMap<String, Double>()
     private val userFunctions = HashMap<String, UserFunction>()
+    private var pendingBackupJson: String? = null
     private var recordedCalculationCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +68,7 @@ class MainActivity : Activity() {
         addTopButton(topBar, "Más", ACTION_MORE)
 
         expressionView = TextView(this)
+        expressionView.contentDescription = "Expresión actual"
         expressionView.textSize = 18f
         expressionView.gravity = Gravity.END
         expressionView.isSingleLine = true
@@ -69,6 +76,7 @@ class MainActivity : Activity() {
         root.addView(expressionView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
 
         display = TextView(this)
+        display.contentDescription = "Resultado"
         display.textSize = 42f
         display.gravity = Gravity.END or Gravity.BOTTOM
         display.isSingleLine = true
@@ -81,18 +89,20 @@ class MainActivity : Activity() {
         buildGrid()
         updateDisplays()
         setContentView(scrollView)
+        CalculatorWidgetProvider.updateWidget(this)
     }
 
     private fun addTopButton(bar: LinearLayout, label: String, action: Int): Button {
         val button = Button(this)
         button.text = label
+        button.contentDescription = label
         button.textSize = 11f
         button.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
                 handleTopAction(action)
             }
         })
-        val params = LinearLayout.LayoutParams(0, dp(48), 1f)
+        val params = LinearLayout.LayoutParams(0, dp(56), 1f)
         params.setMargins(dp(2), dp(2), dp(2), dp(2))
         bar.addView(button, params)
         return button
@@ -173,6 +183,7 @@ class MainActivity : Activity() {
     private fun addButton(grid: GridLayout, row: Int, column: Int, span: Int, label: String) {
         val button = Button(this)
         button.text = label
+        button.contentDescription = label
         button.textSize = 24f
         button.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
@@ -283,7 +294,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -301,6 +312,9 @@ class MainActivity : Activity() {
                         9 -> this@MainActivity.showVariablesDialog()
                         10 -> this@MainActivity.showCalculusDialog()
                         11 -> this@MainActivity.showGraphDialog()
+                        12 -> this@MainActivity.startVoiceRecognition()
+                        13 -> this@MainActivity.exportBackup()
+                        14 -> this@MainActivity.importBackup()
                     }
                 }
             })
@@ -541,6 +555,124 @@ class MainActivity : Activity() {
                 }
             }
         })
+    }
+
+    private fun startVoiceRecognition() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Di una operación")
+        try {
+            startActivityForResult(intent, VOICE_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "Reconocimiento de voz no disponible", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun exportBackup() {
+        val json = JSONObject()
+        json.put("dark_mode", darkMode)
+        val array = JSONArray()
+        for (entry in history) {
+            array.put(entry)
+        }
+        json.put("history", array)
+        pendingBackupJson = json.toString()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        intent.setType("text/plain")
+        intent.putExtra(Intent.EXTRA_TITLE, "calculadora-backup.json")
+        try {
+            startActivityForResult(intent, EXPORT_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No se puede exportar", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun importBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        intent.setType("text/plain")
+        intent.addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            startActivityForResult(intent, IMPORT_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No se puede importar", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun importBackupJson(json: String) {
+        val obj = JSONObject(json)
+        darkMode = obj.optBoolean("dark_mode", false)
+        history.clear()
+        val array = obj.optJSONArray("history")
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                history.add(array.getString(i))
+            }
+        }
+        preferences.edit().putBoolean("dark_mode", darkMode).apply()
+        saveHistory()
+        recreate()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) {
+            return
+        }
+        when (requestCode) {
+            VOICE_REQUEST_CODE -> {
+                val results = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                if (!results.isNullOrEmpty()) {
+                    val spoken = results[0]
+                    val expression = VoiceParser.parse(spoken)
+                    engine.evaluateExpression(expression, variables, userFunctions)
+                    updateDisplays()
+                    recordCalculation()
+                    if (engine.display == "Error") {
+                        Toast.makeText(this, "No entendí: $spoken", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            EXPORT_REQUEST_CODE -> {
+                val uri = data?.data
+                val json = pendingBackupJson
+                if (uri != null && json != null) {
+                    try {
+                        val output = contentResolver.openOutputStream(uri)
+                        if (output != null) {
+                            try {
+                                output.write(json.toByteArray(Charsets.UTF_8))
+                            } finally {
+                                output.close()
+                            }
+                        }
+                        Toast.makeText(this, "Copia exportada", Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "No se pudo exportar", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                pendingBackupJson = null
+            }
+            IMPORT_REQUEST_CODE -> {
+                val uri = data?.data
+                if (uri != null) {
+                    try {
+                        val input = contentResolver.openInputStream(uri)
+                        if (input != null) {
+                            val json = try {
+                                input.bufferedReader(Charsets.UTF_8).readText()
+                            } finally {
+                                input.close()
+                            }
+                            Toast.makeText(this, "Copia importada", Toast.LENGTH_SHORT).show()
+                            importBackupJson(json)
+                        }
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "No se pudo importar", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
     }
 
     private fun showVariablesDialog() {
@@ -1020,6 +1152,8 @@ class MainActivity : Activity() {
         if (engine.calculationCount > recordedCalculationCount) {
             recordedCalculationCount = engine.calculationCount
             addHistory(engine.lastExpression + " = " + engine.lastResult)
+            preferences.edit().putString("last_result", engine.lastResult).apply()
+            CalculatorWidgetProvider.updateWidget(this)
         }
     }
 
@@ -1033,5 +1167,8 @@ class MainActivity : Activity() {
         private const val ACTION_THEME = 2
         private const val ACTION_COPY = 3
         private const val ACTION_MORE = 4
+        private const val VOICE_REQUEST_CODE = 100
+        private const val EXPORT_REQUEST_CODE = 101
+        private const val IMPORT_REQUEST_CODE = 102
     }
 }
