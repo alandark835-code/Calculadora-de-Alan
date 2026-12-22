@@ -34,6 +34,8 @@ class MainActivity : Activity() {
     private var darkMode = false
     private var scientificMode = false
     private val history = ArrayList<String>()
+    private val variables = HashMap<String, Double>()
+    private val userFunctions = HashMap<String, UserFunction>()
     private var recordedCalculationCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -281,7 +283,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -296,6 +298,9 @@ class MainActivity : Activity() {
                         6 -> this@MainActivity.showBasesDialog()
                         7 -> this@MainActivity.showComplexDialog()
                         8 -> this@MainActivity.showMatrixDialog()
+                        9 -> this@MainActivity.showVariablesDialog()
+                        10 -> this@MainActivity.showCalculusDialog()
+                        11 -> this@MainActivity.showGraphDialog()
                     }
                 }
             })
@@ -536,6 +541,235 @@ class MainActivity : Activity() {
                 }
             }
         })
+    }
+
+    private fun showVariablesDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val definitionInput = EditText(this)
+        definitionInput.hint = "Definir: x=5 o f(x)=x^2+1"
+        definitionInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(definitionInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val expressionInput = EditText(this)
+        expressionInput.hint = "Expresión: f(2)+x"
+        expressionInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(expressionInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Variables y funciones")
+            .setView(container)
+            .setPositiveButton("Ejecutar", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val definition = definitionInput.text.toString().trim()
+                    if (definition.isNotEmpty()) {
+                        this@MainActivity.parseDefinition(definition)
+                    }
+                    val expression = expressionInput.text.toString().trim()
+                    if (expression.isNotEmpty()) {
+                        this@MainActivity.engine.evaluateExpression(
+                            expression,
+                            this@MainActivity.variables,
+                            this@MainActivity.userFunctions
+                        )
+                        this@MainActivity.updateDisplays()
+                        this@MainActivity.recordCalculation()
+                    }
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa la definición o expresión", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun parseDefinition(definition: String) {
+        val separator = definition.indexOf('=')
+        if (separator <= 0 || separator == definition.length - 1) {
+            throw IllegalArgumentException("Definición no válida")
+        }
+        val left = definition.substring(0, separator).trim()
+        val right = definition.substring(separator + 1).trim()
+        val open = left.indexOf('(')
+        if (open >= 0) {
+            val close = left.indexOf(')', open + 1)
+            if (close < 0 || close != left.length - 1) {
+                throw IllegalArgumentException("Función no válida")
+            }
+            val name = left.substring(0, open).trim()
+            val parameter = left.substring(open + 1, close).trim()
+            if (!isIdentifier(name) || !isIdentifier(parameter)) {
+                throw IllegalArgumentException("Nombre de función no válido")
+            }
+            userFunctions[name] = UserFunction(
+                parameter,
+                right,
+                HashMap<String, Double>(variables),
+                HashMap<String, UserFunction>(userFunctions)
+            )
+        } else {
+            if (!isIdentifier(left)) {
+                throw IllegalArgumentException("Nombre de variable no válido")
+            }
+            val value = ExpressionParser(right, variables, userFunctions).parse()
+            variables[left] = value
+        }
+    }
+
+    private fun isIdentifier(text: String): Boolean {
+        if (text.isEmpty()) {
+            return false
+        }
+        if (!text[0].isLetter() && text[0] != '_') {
+            return false
+        }
+        for (i in 1 until text.length) {
+            if (!text[i].isLetterOrDigit() && text[i] != '_') {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun showCalculusDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val expressionInput = EditText(this)
+        expressionInput.hint = "Expresión, ej: x^2"
+        expressionInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(expressionInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val variableInput = EditText(this)
+        variableInput.hint = "Variable"
+        variableInput.setText("x")
+        variableInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(variableInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val fromInput = EditText(this)
+        fromInput.hint = "x o desde"
+        fromInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(fromInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val toInput = EditText(this)
+        toInput.hint = "Hasta (integral)"
+        toInput.inputType = fromInput.inputType
+        container.addView(toInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Derivada en x", "Integral de a a b")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Cálculo")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val expression = expressionInput.text.toString().trim()
+                    val variable = variableInput.text.toString().trim()
+                    if (expression.isEmpty() || variable.isEmpty()) {
+                        throw IllegalArgumentException("Expresión o variable vacía")
+                    }
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> {
+                            val x = fromInput.text.toString().toDouble()
+                            FinancialCalculator.format(
+                                Calculus.derivative(
+                                    expression,
+                                    variable,
+                                    x,
+                                    this@MainActivity.variables,
+                                    this@MainActivity.userFunctions
+                                )
+                            )
+                        }
+                        1 -> {
+                            val from = fromInput.text.toString().toDouble()
+                            val to = toInput.text.toString().toDouble()
+                            FinancialCalculator.format(
+                                Calculus.integral(
+                                    expression,
+                                    variable,
+                                    from,
+                                    to,
+                                    1000,
+                                    this@MainActivity.variables,
+                                    this@MainActivity.userFunctions
+                                )
+                            )
+                        }
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa la expresión y los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showGraphDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val expressionInput = EditText(this)
+        expressionInput.hint = "Gráfica, ej: x^2"
+        expressionInput.setText("x^2")
+        expressionInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(expressionInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val variableInput = EditText(this)
+        variableInput.hint = "Variable"
+        variableInput.setText("x")
+        variableInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(variableInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val graphView = FunctionGraphView(this)
+        container.addView(graphView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
+
+        val drawButton = Button(this)
+        drawButton.text = "Dibujar"
+        drawButton.textSize = 14f
+        drawButton.setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    graphView.setExpression(
+                        expressionInput.text.toString().trim(),
+                        variableInput.text.toString().trim(),
+                        this@MainActivity.variables,
+                        this@MainActivity.userFunctions
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa la expresión", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+        container.addView(drawButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        graphView.setExpression("x^2", "x", variables, userFunctions)
+        AlertDialog.Builder(this)
+            .setTitle("Gráfica")
+            .setView(container)
+            .setPositiveButton("Cerrar", null)
+            .show()
     }
 
     private fun showFractionsDialog() {

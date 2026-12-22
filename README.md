@@ -1,8 +1,8 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 3.0 — fase 4
-Proyecto en Kotlin. La fase 4 añade fracciones, bases numéricas, números complejos y matrices.
+## Aplicación Android 3.0 — fase 5
+Proyecto en Kotlin. La fase 5 añade variables, funciones propias, derivadas, integrales y gráficas.
 
 ### Funciones disponibles
 - Suma, resta, multiplicación, división y decimales.
@@ -18,6 +18,9 @@ Proyecto en Kotlin. La fase 4 añade fracciones, bases numéricas, números comp
 - Conversión entre decimal, binario, octal y hexadecimal.
 - Números complejos: operaciones, módulo y argumento.
 - Matrices: suma, multiplicación, determinante e inversa.
+- Variables y funciones propias.
+- Derivadas e integrales numéricas.
+- Gráficas de funciones.
 - Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Tema claro u oscuro.
 - Expresión visible mientras se escribe.

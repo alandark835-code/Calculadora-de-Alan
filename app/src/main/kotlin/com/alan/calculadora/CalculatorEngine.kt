@@ -159,9 +159,13 @@ class CalculatorEngine {
         }
     }
 
-    fun evaluateExpression(expression: String): String {
+    fun evaluateExpression(
+        expression: String,
+        variables: Map<String, Double> = emptyMap(),
+        functions: Map<String, UserFunction> = emptyMap()
+    ): String {
         return try {
-            val result = ExpressionParser(expression).parse()
+            val result = ExpressionParser(expression, variables, functions).parse()
             if (result.isNaN() || result.isInfinite()) {
                 throw IllegalArgumentException("Resultado no válido")
             }

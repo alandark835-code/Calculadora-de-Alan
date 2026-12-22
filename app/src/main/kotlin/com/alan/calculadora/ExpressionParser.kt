@@ -1,6 +1,10 @@
 package com.alan.calculadora
 
-class ExpressionParser(private val input: String) {
+class ExpressionParser(
+    private val input: String,
+    private val variables: Map<String, Double> = emptyMap(),
+    private val functions: Map<String, UserFunction> = emptyMap()
+) {
     private var position = 0
 
     fun parse(): Double {
@@ -80,7 +84,18 @@ class ExpressionParser(private val input: String) {
                 "pi" -> Math.PI
                 "e" -> Math.E
                 "sqrt", "sin", "cos", "tan", "log" -> applyFunction(identifier, parsePrimary())
-                else -> throw IllegalArgumentException("Identificador desconocido: $identifier")
+                else -> {
+                    val userFunction = functions[identifier]
+                    if (userFunction != null) {
+                        userFunction.evaluate(parsePrimary())
+                    } else {
+                        val variableValue = variables[identifier]
+                        if (variableValue == null) {
+                            throw IllegalArgumentException("Identificador desconocido: $identifier")
+                        }
+                        variableValue
+                    }
+                }
             }
         }
         return parseNumber()

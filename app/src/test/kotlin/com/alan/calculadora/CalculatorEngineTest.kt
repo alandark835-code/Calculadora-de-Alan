@@ -44,6 +44,11 @@ fun main() {
     matrixMultiplication()
     matrixInverse()
     matrixSingular()
+    parserVariables()
+    userFunctionEvaluation()
+    derivativeCalculation()
+    integralCalculation()
+    integralSine()
     println("CalculatorEngineTest: OK")
 }
 
@@ -361,6 +366,33 @@ private fun matrixSingular() {
     if (!thrown) {
         throw AssertionError("La matriz singular no fue detectada")
     }
+}
+
+private fun parserVariables() {
+    val parser = ExpressionParser("x^2+1", mapOf("x" to 2.0))
+    assertClose(5.0, parser.parse())
+}
+
+private fun userFunctionEvaluation() {
+    val function = UserFunction("x", "x^2+1", emptyMap(), emptyMap())
+    assertClose(5.0, function.evaluate(2.0))
+    val parser = ExpressionParser("f(2)", emptyMap(), mapOf("f" to function))
+    assertClose(5.0, parser.parse())
+}
+
+private fun derivativeCalculation() {
+    val result = Calculus.derivative("x^2", "x", 3.0, emptyMap(), emptyMap())
+    assertClose(6.0, result)
+}
+
+private fun integralCalculation() {
+    val result = Calculus.integral("x^2", "x", 0.0, 3.0, 1000, emptyMap(), emptyMap())
+    assertClose(9.0, result)
+}
+
+private fun integralSine() {
+    val result = Calculus.integral("sin(x)", "x", 0.0, 180.0, 1000, emptyMap(), emptyMap())
+    assertClose(360.0 / Math.PI, result)
 }
 
 private fun assertClose(expected: Double, actual: Double) {
