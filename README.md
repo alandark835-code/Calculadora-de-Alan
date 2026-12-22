@@ -1,8 +1,8 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 3.0 — fase 6
-Proyecto en Kotlin. La fase 6 añade widget, comandos de voz, copias de seguridad y accesibilidad.
+## Aplicación Android 3.0 — fase 7
+Proyecto en Kotlin. La fase 7 añade multiidioma básico, temas avanzados y CI con GitHub Actions.
 
 ### Funciones disponibles
 - Suma, resta, multiplicación, división y decimales.
@@ -25,6 +25,9 @@ Proyecto en Kotlin. La fase 6 añade widget, comandos de voz, copias de segurida
 - Comandos de voz en español.
 - Exportación e importación de copias de seguridad JSON.
 - Descripciones para lectores de pantalla y botones más grandes.
+- Multiidioma básico: español e inglés.
+- Temas claro, oscuro, alto contraste y OLED.
+- Workflow de CI para ejecutar pruebas y compilar el APK.
 - Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Tema claro u oscuro.
 - Expresión visible mientras se escribe.

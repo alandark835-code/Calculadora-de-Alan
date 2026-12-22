@@ -31,6 +31,7 @@ kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/UserFunction.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/Calculus.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/VoiceParser.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/LanguageManager.kt" \
     "$ROOT/app/src/test/kotlin/com/alan/calculadora/CalculatorEngineTest.kt" \
     -include-runtime \
     -d "$OUT/tests.jar"
@@ -44,8 +45,8 @@ java -cp "$OUT/tests.jar" com.alan.calculadora.CalculatorEngineTestKt
     --java "$OUT/gen" \
     --min-sdk-version 23 \
     --target-sdk-version 34 \
-    --version-code 8 \
-    --version-name "3.0-phase6" \
+    --version-code 9 \
+    --version-name "3.0-phase7" \
     "$OUT/resources.zip"
 
 find "$OUT/gen" -name '*.java' > "$OUT/java-sources.txt"
@@ -67,6 +68,7 @@ kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/FunctionGraphView.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorWidgetProvider.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/VoiceParser.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/LanguageManager.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/MainActivity.kt" \
     -classpath "$PLATFORM:$OUT/java-classes" \
     -jvm-target 1.8 \

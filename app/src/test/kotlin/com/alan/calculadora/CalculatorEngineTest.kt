@@ -52,6 +52,8 @@ fun main() {
     voiceParserNumbers()
     voiceParserOperators()
     voiceParserAccents()
+    languageSpanish()
+    languageEnglish()
     println("CalculatorEngineTest: OK")
 }
 
@@ -410,6 +412,16 @@ private fun voiceParserOperators() {
 
 private fun voiceParserAccents() {
     assertEquals("16 + 1", VoiceParser.parse("dieciséis mas uno"))
+}
+
+private fun languageSpanish() {
+    assertEquals("Historial", LanguageManager.translate("es", "history"))
+    assertEquals("Calcular", LanguageManager.translate("es", "calculate"))
+}
+
+private fun languageEnglish() {
+    assertEquals("History", LanguageManager.translate("en", "history"))
+    assertEquals("Calculate", LanguageManager.translate("en", "calculate"))
 }
 
 private fun assertClose(expected: Double, actual: Double) {

@@ -36,7 +36,8 @@ class MainActivity : Activity() {
     private lateinit var grid: GridLayout
     private lateinit var scientificButton: Button
     private lateinit var preferences: SharedPreferences
-    private var darkMode = false
+    private var themeMode = 0
+    private var language = "es"
     private var scientificMode = false
     private val history = ArrayList<String>()
     private val variables = HashMap<String, Double>()
@@ -46,8 +47,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         preferences = getSharedPreferences("calculadora", MODE_PRIVATE)
-        darkMode = preferences.getBoolean("dark_mode", false)
-        setTheme(if (darkMode) R.style.AppThemeDark else R.style.AppTheme)
+        themeMode = preferences.getInt("theme_mode", 0)
+        language = preferences.getString("language", "es") ?: "es"
+        when (themeMode) {
+            0 -> setTheme(R.style.AppTheme)
+            1 -> setTheme(R.style.AppThemeDark)
+            2 -> setTheme(R.style.AppThemeHighContrast)
+            3 -> setTheme(R.style.AppThemeOled)
+        }
         super.onCreate(savedInstanceState)
         engine = CalculatorEngine()
         loadHistory()
@@ -61,11 +68,11 @@ class MainActivity : Activity() {
         val topBar = LinearLayout(this)
         topBar.orientation = LinearLayout.HORIZONTAL
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        addTopButton(topBar, "Historial", ACTION_HISTORY)
-        scientificButton = addTopButton(topBar, if (scientificMode) "Básica" else "Científica", ACTION_SCIENTIFIC)
-        addTopButton(topBar, if (darkMode) "Claro" else "Oscuro", ACTION_THEME)
-        addTopButton(topBar, "Copiar", ACTION_COPY)
-        addTopButton(topBar, "Más", ACTION_MORE)
+        addTopButton(topBar, t("history"), ACTION_HISTORY)
+        scientificButton = addTopButton(topBar, if (scientificMode) t("basic") else t("scientific"), ACTION_SCIENTIFIC)
+        addTopButton(topBar, if (themeMode == 0) t("dark") else t("light"), ACTION_THEME)
+        addTopButton(topBar, t("copy"), ACTION_COPY)
+        addTopButton(topBar, t("more"), ACTION_MORE)
 
         expressionView = TextView(this)
         expressionView.contentDescription = "Expresión actual"
@@ -117,8 +124,8 @@ class MainActivity : Activity() {
                 buildGrid()
             }
             ACTION_THEME -> {
-                darkMode = !darkMode
-                preferences.edit().putBoolean("dark_mode", darkMode).apply()
+                themeMode = if (themeMode == 0) 1 else 0
+                preferences.edit().putInt("theme_mode", themeMode).apply()
                 recreate()
             }
             ACTION_COPY -> copyResult()
@@ -251,7 +258,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Historial")
             .setMessage(message)
-            .setPositiveButton("Cerrar", null)
+            .setPositiveButton(t("close"), null)
             .setNeutralButton("Borrar", object : DialogInterface.OnClickListener {
                 override fun onClick(dialog: DialogInterface?, which: Int) {
                     history.clear()
@@ -294,7 +301,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -315,6 +322,8 @@ class MainActivity : Activity() {
                         12 -> this@MainActivity.startVoiceRecognition()
                         13 -> this@MainActivity.exportBackup()
                         14 -> this@MainActivity.importBackup()
+                        15 -> this@MainActivity.showLanguageDialog()
+                        16 -> this@MainActivity.showThemesDialog()
                     }
                 }
             })
@@ -329,8 +338,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Expresión completa")
             .setView(input)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -378,8 +387,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Finanzas")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -423,8 +432,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Estadística")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -473,8 +482,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Permutaciones y combinaciones")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -533,7 +542,7 @@ class MainActivity : Activity() {
             .setTitle("Conversor de unidades")
             .setView(container)
             .setPositiveButton("Convertir", null)
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -557,6 +566,34 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun showLanguageDialog() {
+        val options = arrayOf<CharSequence>("Español", "English")
+        AlertDialog.Builder(this)
+            .setTitle("Idioma")
+            .setItems(options, object : DialogInterface.OnClickListener {
+                override fun onClick(dialog: DialogInterface?, which: Int) {
+                    language = if (which == 0) "es" else "en"
+                    preferences.edit().putString("language", language).apply()
+                    recreate()
+                }
+            })
+            .show()
+    }
+
+    private fun showThemesDialog() {
+        val options = arrayOf<CharSequence>("Claro", "Oscuro", "Alto contraste", "OLED")
+        AlertDialog.Builder(this)
+            .setTitle("Temas")
+            .setItems(options, object : DialogInterface.OnClickListener {
+                override fun onClick(dialog: DialogInterface?, which: Int) {
+                    themeMode = which
+                    preferences.edit().putInt("theme_mode", themeMode).apply()
+                    recreate()
+                }
+            })
+            .show()
+    }
+
     private fun startVoiceRecognition() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -571,7 +608,7 @@ class MainActivity : Activity() {
 
     private fun exportBackup() {
         val json = JSONObject()
-        json.put("dark_mode", darkMode)
+        json.put("theme_mode", themeMode)
         val array = JSONArray()
         for (entry in history) {
             array.put(entry)
@@ -601,7 +638,7 @@ class MainActivity : Activity() {
 
     private fun importBackupJson(json: String) {
         val obj = JSONObject(json)
-        darkMode = obj.optBoolean("dark_mode", false)
+        themeMode = obj.optInt("theme_mode", if (obj.optBoolean("dark_mode", false)) 1 else 0)
         history.clear()
         val array = obj.optJSONArray("history")
         if (array != null) {
@@ -609,7 +646,7 @@ class MainActivity : Activity() {
                 history.add(array.getString(i))
             }
         }
-        preferences.edit().putBoolean("dark_mode", darkMode).apply()
+        preferences.edit().putInt("theme_mode", themeMode).apply()
         saveHistory()
         recreate()
     }
@@ -694,7 +731,7 @@ class MainActivity : Activity() {
             .setTitle("Variables y funciones")
             .setView(container)
             .setPositiveButton("Ejecutar", null)
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -806,8 +843,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Cálculo")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -900,7 +937,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Gráfica")
             .setView(container)
-            .setPositiveButton("Cerrar", null)
+            .setPositiveButton(t("close"), null)
             .show()
     }
 
@@ -929,8 +966,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Fracciones")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -982,7 +1019,7 @@ class MainActivity : Activity() {
             .setTitle("Bases numéricas")
             .setView(container)
             .setPositiveButton("Convertir", null)
-            .setNegativeButton("Cancelar", null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -1026,8 +1063,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Números complejos")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -1077,8 +1114,8 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Matrices")
             .setView(container)
-            .setPositiveButton("Calcular", null)
-            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
             .create()
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
@@ -1155,6 +1192,10 @@ class MainActivity : Activity() {
             preferences.edit().putString("last_result", engine.lastResult).apply()
             CalculatorWidgetProvider.updateWidget(this)
         }
+    }
+
+    private fun t(key: String): String {
+        return LanguageManager.translate(language, key)
     }
 
     private fun dp(value: Int): Int {
