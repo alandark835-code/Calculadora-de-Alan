@@ -32,6 +32,11 @@ kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/Calculus.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/VoiceParser.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/LanguageManager.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/Personalization.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/EquationSolver.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/Regression.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/BackupCrypto.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/CsvBackup.kt" \
     "$ROOT/app/src/test/kotlin/com/alan/calculadora/CalculatorEngineTest.kt" \
     -include-runtime \
     -d "$OUT/tests.jar"
@@ -45,8 +50,8 @@ java -cp "$OUT/tests.jar" com.alan.calculadora.CalculatorEngineTestKt
     --java "$OUT/gen" \
     --min-sdk-version 23 \
     --target-sdk-version 34 \
-    --version-code 11 \
-    --version-name "3.0" \
+    --version-code 14 \
+    --version-name "4.0-phase3" \
     "$OUT/resources.zip"
 
 find "$OUT/gen" -name '*.java' > "$OUT/java-sources.txt"
@@ -69,6 +74,11 @@ kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorWidgetProvider.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/VoiceParser.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/LanguageManager.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/Personalization.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/EquationSolver.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/Regression.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/BackupCrypto.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/CsvBackup.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/MainActivity.kt" \
     -classpath "$PLATFORM:$OUT/java-classes" \
     -jvm-target 1.8 \

@@ -2,6 +2,13 @@ package com.alan.calculadora
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.GradientDrawable
+import android.hardware.biometrics.BiometricPrompt
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -9,16 +16,20 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -28,8 +39,10 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.ArrayList
 import java.util.Calendar
+import java.util.concurrent.Executor
 
 class MainActivity : Activity() {
     private lateinit var engine: CalculatorEngine
@@ -44,6 +57,26 @@ class MainActivity : Activity() {
     private var autoTheme = false
     private var lockEnabled = false
     private var lockPin = ""
+    private var accentColor = 0xFF00696D.toInt()
+    private var backgroundMode = 0
+    private var backgroundColor = 0xFFFFFFFF.toInt()
+    private var buttonColumns = 4
+    private var buttonOrderMode = 0
+    private var fontSizeMode = 1
+    private var spacingMode = 1
+    private var soundEnabled = false
+    private var hapticEnabled = false
+    private var gestureLeftAction = "clear"
+    private var gestureRightAction = "copy"
+    private var widgetColor = 0xFF00696D.toInt()
+    private var widgetShowResult = true
+    private var oneHandedMode = false
+    private var toneGenerator: ToneGenerator? = null
+    private var biometricEnabled = false
+    private var pendingCsvBackup: String? = null
+    private var pendingImageBytes: ByteArray? = null
+    private var lastGraphExpression = "x^2"
+    private var lastGraphVariable = "x"
     private var scientificMode = false
     private val history = ArrayList<String>()
     private val variables = HashMap<String, Double>()
@@ -59,6 +92,24 @@ class MainActivity : Activity() {
         autoTheme = preferences.getBoolean("auto_theme", false)
         lockEnabled = preferences.getBoolean("lock_enabled", false)
         lockPin = preferences.getString("lock_pin", "") ?: ""
+        biometricEnabled = preferences.getBoolean("biometric_enabled", false)
+        accentColor = Personalization.parseHexColor(preferences.getString("accent_color", "#00696D") ?: "#00696D")
+        backgroundMode = preferences.getInt("background_mode", 0)
+        backgroundColor = Personalization.parseHexColor(preferences.getString("background_color", "#FFFFFF") ?: "#FFFFFF")
+        buttonColumns = Personalization.columns(preferences.getInt("button_columns", 4))
+        buttonOrderMode = preferences.getInt("button_order_mode", 0)
+        fontSizeMode = preferences.getInt("font_size_mode", 1)
+        spacingMode = preferences.getInt("spacing_mode", 1)
+        soundEnabled = preferences.getBoolean("sound_enabled", false)
+        hapticEnabled = preferences.getBoolean("haptic_enabled", false)
+        gestureLeftAction = preferences.getString("gesture_left", "clear") ?: "clear"
+        gestureRightAction = preferences.getString("gesture_right", "copy") ?: "copy"
+        widgetColor = Personalization.parseHexColor(preferences.getString("widget_color", "#00696D") ?: "#00696D")
+        widgetShowResult = preferences.getBoolean("widget_show_result", true)
+        oneHandedMode = preferences.getBoolean("one_handed_mode", false)
+        if (soundEnabled) {
+            toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+        }
         if (autoTheme) {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             themeMode = if (hour >= 6 && hour < 18) 0 else 1
@@ -78,6 +129,13 @@ class MainActivity : Activity() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(dp(12), dp(12), dp(12), dp(12))
+        when (backgroundMode) {
+            1 -> root.setBackgroundColor(backgroundColor)
+            2 -> root.setBackground(GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(backgroundColor, accentColor)))
+        }
+        if (oneHandedMode) {
+            root.gravity = Gravity.BOTTOM
+        }
         scrollView.addView(root)
 
         val topBar = LinearLayout(this)
@@ -89,9 +147,17 @@ class MainActivity : Activity() {
         addTopButton(topBar, t("copy"), ACTION_COPY)
         addTopButton(topBar, t("more"), ACTION_MORE)
 
+        val fontScale = when (fontSizeMode) {
+            0 -> 0.8f
+            1 -> 1.0f
+            2 -> 1.2f
+            3 -> 1.4f
+            else -> 1.0f
+        }
         expressionView = TextView(this)
         expressionView.contentDescription = "Expresión actual"
-        expressionView.textSize = if (presentationMode) 24f else 18f
+        expressionView.setTextColor(accentColor)
+        expressionView.textSize = (if (presentationMode) 24f else 18f) * fontScale
         expressionView.gravity = Gravity.END
         expressionView.isSingleLine = true
         expressionView.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -99,7 +165,8 @@ class MainActivity : Activity() {
 
         display = TextView(this)
         display.contentDescription = "Resultado"
-        display.textSize = if (presentationMode) 56f else 42f
+        display.setTextColor(accentColor)
+        display.textSize = (if (presentationMode) 56f else 42f) * fontScale
         display.gravity = Gravity.END or Gravity.BOTTOM
         display.isSingleLine = true
         display.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -114,7 +181,11 @@ class MainActivity : Activity() {
         setContentView(scrollView)
         CalculatorWidgetProvider.updateWidget(this)
         if (lockEnabled) {
-            showLockDialog()
+            if (biometricEnabled && Build.VERSION.SDK_INT >= 30) {
+                showBiometricPrompt()
+            } else {
+                showLockDialog()
+            }
         }
     }
 
@@ -155,65 +226,73 @@ class MainActivity : Activity() {
 
     private fun buildGrid() {
         grid.removeAllViews()
-        grid.rowCount = if (scientificMode) 7 else 5
-        if (scientificMode) {
-            addButton(grid, 0, 0, 1, "C")
-            addButton(grid, 0, 1, 1, "⌫")
-            addButton(grid, 0, 2, 1, "%")
-            addButton(grid, 0, 3, 1, "÷")
-            addButton(grid, 1, 0, 1, "√")
-            addButton(grid, 1, 1, 1, "x²")
-            addButton(grid, 1, 2, 1, "xʸ")
-            addButton(grid, 1, 3, 1, "π")
-            addButton(grid, 2, 0, 1, "sin")
-            addButton(grid, 2, 1, 1, "cos")
-            addButton(grid, 2, 2, 1, "tan")
-            addButton(grid, 2, 3, 1, "log")
-            addButton(grid, 3, 0, 1, "7")
-            addButton(grid, 3, 1, 1, "8")
-            addButton(grid, 3, 2, 1, "9")
-            addButton(grid, 3, 3, 1, "×")
-            addButton(grid, 4, 0, 1, "4")
-            addButton(grid, 4, 1, 1, "5")
-            addButton(grid, 4, 2, 1, "6")
-            addButton(grid, 4, 3, 1, "−")
-            addButton(grid, 5, 0, 1, "1")
-            addButton(grid, 5, 1, 1, "2")
-            addButton(grid, 5, 2, 1, "3")
-            addButton(grid, 5, 3, 1, "+")
-            addButton(grid, 6, 0, 2, "0")
-            addButton(grid, 6, 2, 1, ".")
-            addButton(grid, 6, 3, 1, "=")
+        grid.columnCount = buttonColumns
+        val labels = if (scientificMode) {
+            listOf("C", "⌫", "%", "÷", "√", "x²", "xʸ", "π", "sin", "cos", "tan", "log", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "=")
         } else {
-            addButton(grid, 0, 0, 1, "C")
-            addButton(grid, 0, 1, 1, "⌫")
-            addButton(grid, 0, 2, 1, "%")
-            addButton(grid, 0, 3, 1, "÷")
-            addButton(grid, 1, 0, 1, "7")
-            addButton(grid, 1, 1, 1, "8")
-            addButton(grid, 1, 2, 1, "9")
-            addButton(grid, 1, 3, 1, "×")
-            addButton(grid, 2, 0, 1, "4")
-            addButton(grid, 2, 1, 1, "5")
-            addButton(grid, 2, 2, 1, "6")
-            addButton(grid, 2, 3, 1, "−")
-            addButton(grid, 3, 0, 1, "1")
-            addButton(grid, 3, 1, 1, "2")
-            addButton(grid, 3, 2, 1, "3")
-            addButton(grid, 3, 3, 1, "+")
-            addButton(grid, 4, 0, 2, "0")
-            addButton(grid, 4, 2, 1, ".")
-            addButton(grid, 4, 3, 1, "=")
+            listOf("C", "⌫", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "=")
         }
+        val orderedLabels = when (buttonOrderMode) {
+            1 -> {
+                val result = ArrayList<String>()
+                val operators = listOf("C", "⌫", "%", "÷", "×", "−", "+", "=", ".")
+                for (label in operators) {
+                    if (labels.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                for (label in labels) {
+                    if (!operators.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                result
+            }
+            2 -> {
+                val result = ArrayList<String>()
+                val operators = listOf("C", "⌫", "%", "÷", "×", "−", "+", "=", ".")
+                for (label in labels) {
+                    if (!operators.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                for (label in operators) {
+                    if (labels.contains(label)) {
+                        result.add(label)
+                    }
+                }
+                result
+            }
+            else -> labels
+        }
+        for (i in orderedLabels.indices) {
+            val row = i / buttonColumns
+            val column = i % buttonColumns
+            addButton(grid, row, column, 1, orderedLabels[i])
+        }
+        grid.rowCount = (orderedLabels.size + buttonColumns - 1) / buttonColumns
     }
 
     private fun addButton(grid: GridLayout, row: Int, column: Int, span: Int, label: String) {
         val button = Button(this)
         button.text = label
         button.contentDescription = label
-        button.textSize = if (presentationMode) 32f else 24f
+        val fontScale = when (fontSizeMode) {
+            0 -> 0.8f
+            1 -> 1.0f
+            2 -> 1.2f
+            3 -> 1.4f
+            else -> 1.0f
+        }
+        button.textSize = (if (presentationMode) 32f else 24f) * fontScale
         button.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
+                if (soundEnabled) {
+                    toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP)
+                }
+                if (hapticEnabled) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
                 handleClick((view as Button).text.toString())
             }
         })
@@ -222,8 +301,14 @@ class MainActivity : Activity() {
         params.rowSpec = GridLayout.spec(row)
         params.columnSpec = GridLayout.spec(column, span, 1f)
         params.width = 0
-        params.height = dp(64)
-        params.setMargins(dp(4), dp(4), dp(4), dp(4))
+        params.height = if (oneHandedMode) dp(80) else dp(64)
+        val spacing = when (spacingMode) {
+            0 -> 2
+            1 -> 4
+            2 -> 8
+            else -> 4
+        }
+        params.setMargins(dp(spacing), dp(spacing), dp(spacing), dp(spacing))
         grid.addView(button, params)
     }
 
@@ -320,8 +405,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun menuOptions(): Array<CharSequence> {
+        return arrayOf(
+            t("menu_expression"), t("menu_finance"), t("menu_statistics"), t("menu_permutations"),
+            t("menu_converter"), t("menu_fractions"), t("menu_bases"), t("menu_complex"),
+            t("menu_matrices"), t("menu_variables"), t("menu_calculus"), t("menu_graph"),
+            t("menu_voice"), t("menu_export"), t("menu_import"), t("menu_language"),
+            t("menu_themes"), t("menu_presentation"), t("menu_auto_theme"), t("menu_lock"),
+            t("menu_customize"), t("menu_equations"), t("menu_system"), t("menu_roots"),
+            t("menu_regression"), t("menu_export_csv"), t("menu_import_csv"), t("menu_export_graph")
+        )
+    }
+
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas", "Presentación", "Tema automático", "Bloqueo")
+        val options = menuOptions()
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -347,6 +444,14 @@ class MainActivity : Activity() {
                         17 -> this@MainActivity.togglePresentationMode()
                         18 -> this@MainActivity.toggleAutoTheme()
                         19 -> this@MainActivity.showLockSettingsDialog()
+                        20 -> this@MainActivity.showCustomizationDialog()
+                        21 -> this@MainActivity.showEquationsDialog()
+                        22 -> this@MainActivity.showSystemDialog()
+                        23 -> this@MainActivity.showRootsDialog()
+                        24 -> this@MainActivity.showRegressionDialog()
+                        25 -> this@MainActivity.exportCsvBackup()
+                        26 -> this@MainActivity.importCsvBackup()
+                        27 -> this@MainActivity.exportGraphImage()
                     }
                 }
             })
@@ -596,6 +701,403 @@ class MainActivity : Activity() {
         })
     }
 
+    override fun onDestroy() {
+        toneGenerator?.release()
+        toneGenerator = null
+        super.onDestroy()
+    }
+
+    private fun addCustomizationLabel(container: LinearLayout, text: String) {
+        val textView = TextView(this)
+        textView.text = text
+        textView.setPadding(dp(8), dp(8), dp(8), dp(0))
+        container.addView(textView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun addCustomizationSpinner(container: LinearLayout, options: Array<CharSequence>, selected: Int): Spinner {
+        val spinner = Spinner(this)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        if (selected in options.indices) {
+            spinner.setSelection(selected)
+        }
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return spinner
+    }
+
+    private fun addCustomizationCheckBox(container: LinearLayout, text: String, checked: Boolean): CheckBox {
+        val checkBox = CheckBox(this)
+        checkBox.text = text
+        checkBox.isChecked = checked
+        container.addView(checkBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return checkBox
+    }
+
+    private fun addCustomizationColorInput(container: LinearLayout, hint: String, value: String): EditText {
+        val input = EditText(this)
+        input.hint = hint
+        input.setText(value)
+        input.inputType = InputType.TYPE_CLASS_TEXT
+        input.isSingleLine = true
+        container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return input
+    }
+
+    private fun gestureActionIndex(action: String): Int {
+        return when (action) {
+            "clear" -> 0
+            "copy" -> 1
+            "mode" -> 2
+            "none" -> 3
+            else -> 0
+        }
+    }
+
+    private fun gestureActionFromIndex(index: Int): String {
+        return when (index) {
+            0 -> "clear"
+            1 -> "copy"
+            2 -> "mode"
+            3 -> "none"
+            else -> "clear"
+        }
+    }
+
+    private fun showEquationsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val aInput = EditText(this)
+        aInput.hint = "a"
+        aInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(aInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val bInput = EditText(this)
+        bInput.hint = "b"
+        bInput.inputType = aInput.inputType
+        container.addView(bInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val cInput = EditText(this)
+        cInput.hint = "c"
+        cInput.inputType = aInput.inputType
+        container.addView(cInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Ecuación lineal", "Ecuación cuadrática")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Ecuaciones")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val a = aInput.text.toString().toDouble()
+                    val b = bInput.text.toString().toDouble()
+                    val c = cInput.text.toString().toDouble()
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> FinancialCalculator.format(EquationSolver.solveLinear(a, b, c))
+                        1 -> formatDoubleList(EquationSolver.solveQuadratic(a, b, c))
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los coeficientes", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showSystemDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val hints = listOf("a1", "b1", "c1", "a2", "b2", "c2")
+        val inputs = ArrayList<EditText>()
+        for (hint in hints) {
+            val input = EditText(this)
+            input.hint = hint
+            input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            inputs.add(input)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Sistema 2x2")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val a1 = inputs[0].text.toString().toDouble()
+                    val b1 = inputs[1].text.toString().toDouble()
+                    val c1 = inputs[2].text.toString().toDouble()
+                    val a2 = inputs[3].text.toString().toDouble()
+                    val b2 = inputs[4].text.toString().toDouble()
+                    val c2 = inputs[5].text.toString().toDouble()
+                    val solution = EquationSolver.solveSystem2(a1, b1, c1, a2, b2, c2)
+                    val result = "x = ${FinancialCalculator.format(solution.first)}, y = ${FinancialCalculator.format(solution.second)}"
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los coeficientes", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showRootsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val expressionInput = EditText(this)
+        expressionInput.hint = "Expresión, ej: x^2-4"
+        expressionInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(expressionInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val variableInput = EditText(this)
+        variableInput.hint = "Variable"
+        variableInput.setText("x")
+        variableInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(variableInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val fromInput = EditText(this)
+        fromInput.hint = "Desde"
+        fromInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(fromInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val toInput = EditText(this)
+        toInput.hint = "Hasta"
+        toInput.inputType = fromInput.inputType
+        container.addView(toInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Raíces numéricas")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val expression = expressionInput.text.toString().trim()
+                    val variable = variableInput.text.toString().trim()
+                    val from = fromInput.text.toString().toDouble()
+                    val to = toInput.text.toString().toDouble()
+                    val roots = EquationSolver.numericalRoots(
+                        expression,
+                        variable,
+                        from,
+                        to,
+                        1000,
+                        this@MainActivity.variables,
+                        this@MainActivity.userFunctions
+                    )
+                    val result = if (roots.isEmpty()) "Sin raíces en el rango" else formatDoubleList(roots)
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa la expresión y el rango", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showRegressionDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val xInput = EditText(this)
+        xInput.hint = "x separados por comas"
+        xInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(xInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val yInput = EditText(this)
+        yInput.hint = "y separados por comas"
+        yInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(yInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val valuesInput = EditText(this)
+        valuesInput.hint = "Valores para intervalo de confianza"
+        valuesInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(valuesInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Regresión lineal", "Intervalo de confianza")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Regresión")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> {
+                            val xs = parseValues(xInput.text.toString())
+                            val ys = parseValues(yInput.text.toString())
+                            val regression = Regression.linear(xs, ys)
+                            "Pendiente: ${FinancialCalculator.format(regression.slope)}, Intercepto: ${FinancialCalculator.format(regression.intercept)}, R²: ${FinancialCalculator.format(regression.rSquared)}"
+                        }
+                        1 -> {
+                            val values = parseValues(valuesInput.text.toString())
+                            val interval = Regression.confidenceInterval(values)
+                            "[${FinancialCalculator.format(interval.first)}, ${FinancialCalculator.format(interval.second)}]"
+                        }
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun formatDoubleList(values: List<Double>): String {
+        if (values.isEmpty()) {
+            return "[]"
+        }
+        val builder = StringBuilder("[")
+        for (i in values.indices) {
+            if (i > 0) {
+                builder.append(", ")
+            }
+            builder.append(FinancialCalculator.format(values[i]))
+        }
+        builder.append("]")
+        return builder.toString()
+    }
+
+    private fun showCustomizationDialog() {
+        val scroll = ScrollView(this)
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+        scroll.addView(container)
+
+        addCustomizationLabel(container, "Color de acento")
+        val accentInput = addCustomizationColorInput(container, "#00696D", Personalization.colorToHex(accentColor))
+
+        addCustomizationLabel(container, "Fondo")
+        val backgroundModeSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Tema predeterminado", "Color sólido", "Degradado"), backgroundMode)
+        val backgroundInput = addCustomizationColorInput(container, "Color de fondo", Personalization.colorToHex(backgroundColor))
+
+        addCustomizationLabel(container, "Columnas")
+        val columnsSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("2", "3", "4"), buttonColumns - 2)
+
+        addCustomizationLabel(container, "Orden de botones")
+        val orderSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Estándar", "Operadores primero", "Números primero"), buttonOrderMode)
+
+        addCustomizationLabel(container, "Tamaño de fuente")
+        val fontSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Pequeña", "Normal", "Grande", "Extra grande"), fontSizeMode)
+
+        addCustomizationLabel(container, "Espaciado")
+        val spacingSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Compacto", "Normal", "Amplio"), spacingMode)
+
+        val soundCheck = addCustomizationCheckBox(container, "Sonido al presionar", soundEnabled)
+        val hapticCheck = addCustomizationCheckBox(container, "Vibración al presionar", hapticEnabled)
+
+        addCustomizationLabel(container, "Gestos")
+        val gestureLeftSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Borrar", "Copiar", "Cambiar modo", "Nada"), gestureActionIndex(gestureLeftAction))
+        val gestureRightSpinner = addCustomizationSpinner(container, arrayOf<CharSequence>("Borrar", "Copiar", "Cambiar modo", "Nada"), gestureActionIndex(gestureRightAction))
+
+        addCustomizationLabel(container, "Widget")
+        val widgetColorInput = addCustomizationColorInput(container, "Color del widget", Personalization.colorToHex(widgetColor))
+        val widgetShowCheck = addCustomizationCheckBox(container, "Mostrar resultado en el widget", widgetShowResult)
+        val oneHandedCheck = addCustomizationCheckBox(container, "Modo una mano", oneHandedMode)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Personalizar")
+            .setView(scroll)
+            .setPositiveButton("Aplicar", null)
+            .setNegativeButton("Restaurar", null)
+            .setNeutralButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    accentColor = Personalization.parseHexColor(accentInput.text.toString())
+                    backgroundMode = backgroundModeSpinner.selectedItemPosition
+                    backgroundColor = Personalization.parseHexColor(backgroundInput.text.toString())
+                    buttonColumns = Personalization.columns(columnsSpinner.selectedItemPosition + 2)
+                    buttonOrderMode = orderSpinner.selectedItemPosition
+                    fontSizeMode = fontSpinner.selectedItemPosition
+                    spacingMode = spacingSpinner.selectedItemPosition
+                    soundEnabled = soundCheck.isChecked
+                    hapticEnabled = hapticCheck.isChecked
+                    gestureLeftAction = gestureActionFromIndex(gestureLeftSpinner.selectedItemPosition)
+                    gestureRightAction = gestureActionFromIndex(gestureRightSpinner.selectedItemPosition)
+                    widgetColor = Personalization.parseHexColor(widgetColorInput.text.toString())
+                    widgetShowResult = widgetShowCheck.isChecked
+                    oneHandedMode = oneHandedCheck.isChecked
+                    preferences.edit()
+                        .putString("accent_color", Personalization.colorToHex(accentColor))
+                        .putInt("background_mode", backgroundMode)
+                        .putString("background_color", Personalization.colorToHex(backgroundColor))
+                        .putInt("button_columns", buttonColumns)
+                        .putInt("button_order_mode", buttonOrderMode)
+                        .putInt("font_size_mode", fontSizeMode)
+                        .putInt("spacing_mode", spacingMode)
+                        .putBoolean("sound_enabled", soundEnabled)
+                        .putBoolean("haptic_enabled", hapticEnabled)
+                        .putString("gesture_left", gestureLeftAction)
+                        .putString("gesture_right", gestureRightAction)
+                        .putString("widget_color", Personalization.colorToHex(widgetColor))
+                        .putBoolean("widget_show_result", widgetShowResult)
+                        .putBoolean("one_handed_mode", oneHandedMode)
+                        .apply()
+                    dialog.dismiss()
+                    recreate()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los colores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                resetCustomization()
+                dialog.dismiss()
+            }
+        })
+    }
+
+    private fun resetCustomization() {
+        val keys = listOf(
+            "accent_color", "background_mode", "background_color", "button_columns", "button_order_mode",
+            "font_size_mode", "spacing_mode", "sound_enabled", "haptic_enabled", "gesture_left",
+            "gesture_right", "widget_color", "widget_show_result", "one_handed_mode"
+        )
+        for (key in keys) {
+            preferences.edit().remove(key).apply()
+        }
+        recreate()
+    }
+
     private fun togglePresentationMode() {
         presentationMode = !presentationMode
         preferences.edit().putBoolean("presentation_mode", presentationMode).apply()
@@ -620,18 +1122,27 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
                 override fun onClick(view: View) {
                     lockEnabled = false
-                    preferences.edit().putBoolean("lock_enabled", false).apply()
+                    biometricEnabled = false
+                    preferences.edit().putBoolean("lock_enabled", false).putBoolean("biometric_enabled", false).apply()
                     dialog.dismiss()
                 }
             })
         } else {
+            val container = LinearLayout(this)
+            container.orientation = LinearLayout.VERTICAL
+            container.setPadding(dp(16), dp(8), dp(16), dp(8))
             val input = EditText(this)
             input.hint = "PIN de al menos 4 dígitos"
             input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             input.isSingleLine = true
+            container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val biometricCheck = CheckBox(this)
+            biometricCheck.text = "Usar biometría (si está disponible)"
+            biometricCheck.isChecked = biometricEnabled
+            container.addView(biometricCheck, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val dialog = AlertDialog.Builder(this)
                 .setTitle("Activar bloqueo")
-                .setView(input)
+                .setView(container)
                 .setPositiveButton("Guardar", null)
                 .setNegativeButton(t("cancel"), null)
                 .create()
@@ -645,7 +1156,12 @@ class MainActivity : Activity() {
                     }
                     lockEnabled = true
                     lockPin = pin
-                    preferences.edit().putBoolean("lock_enabled", true).putString("lock_pin", pin).apply()
+                    biometricEnabled = biometricCheck.isChecked
+                    preferences.edit()
+                        .putBoolean("lock_enabled", true)
+                        .putString("lock_pin", pin)
+                        .putBoolean("biometric_enabled", biometricEnabled)
+                        .apply()
                     dialog.dismiss()
                 }
             })
@@ -681,6 +1197,23 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun performGestureAction(action: String) {
+        when (action) {
+            "clear" -> {
+                engine.clear()
+                updateDisplays()
+            }
+            "copy" -> copyResult()
+            "mode" -> {
+                scientificMode = !scientificMode
+                scientificButton.text = if (scientificMode) t("basic") else t("scientific")
+                buildGrid()
+            }
+            "none" -> {
+            }
+        }
+    }
+
     private fun setupGestures(view: View) {
         var startX = 0f
         var startY = 0f
@@ -699,12 +1232,7 @@ class MainActivity : Activity() {
                         val dy = event.y - startY
                         val duration = System.currentTimeMillis() - startTime
                         if (duration < 500 && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 100) {
-                            if (dx < 0) {
-                                engine.clear()
-                                updateDisplays()
-                            } else {
-                                copyResult()
-                            }
+                            performGestureAction(if (dx < 0) gestureLeftAction else gestureRightAction)
                             return true
                         }
                     }
@@ -755,22 +1283,144 @@ class MainActivity : Activity() {
     }
 
     private fun exportBackup() {
-        val json = JSONObject()
-        json.put("theme_mode", themeMode)
-        val array = JSONArray()
-        for (entry in history) {
-            array.put(entry)
+        val input = EditText(this)
+        input.hint = "Contraseña para cifrar"
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.isSingleLine = true
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Cifrar copia de seguridad")
+            .setView(input)
+            .setPositiveButton("Continuar", null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                val password = input.text.toString()
+                if (password.isEmpty()) {
+                    input.error = "Contraseña requerida"
+                    return
+                }
+                val json = JSONObject()
+                json.put("theme_mode", themeMode)
+                val array = JSONArray()
+                for (entry in history) {
+                    array.put(entry)
+                }
+                json.put("history", array)
+                val encrypted = BackupCrypto.encrypt(json.toString(), password)
+                startExport(encrypted, "text/plain", EXPORT_REQUEST_CODE)
+                dialog.dismiss()
+            }
+        })
+    }
+
+    private fun startExport(content: String, mimeType: String, requestCode: Int) {
+        if (requestCode == EXPORT_CSV_REQUEST_CODE) {
+            pendingCsvBackup = content
+        } else {
+            pendingBackupJson = content
         }
-        json.put("history", array)
-        pendingBackupJson = json.toString()
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-        intent.setType("text/plain")
-        intent.putExtra(Intent.EXTRA_TITLE, "calculadora-backup.json")
+        intent.setType(mimeType)
+        intent.putExtra(Intent.EXTRA_TITLE, if (requestCode == EXPORT_CSV_REQUEST_CODE) "calculadora-backup.csv" else "calculadora-backup.json")
         try {
-            startActivityForResult(intent, EXPORT_REQUEST_CODE)
+            startActivityForResult(intent, requestCode)
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "No se puede exportar", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun exportCsvBackup() {
+        val content = CsvBackup.toCsv(history)
+        startExport(content, "text/csv", EXPORT_CSV_REQUEST_CODE)
+    }
+
+    private fun importCsvBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        intent.setType("text/csv")
+        intent.addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            startActivityForResult(intent, IMPORT_CSV_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No se puede importar CSV", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun exportGraphImage() {
+        val bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val graphView = FunctionGraphView(this)
+        graphView.setExpression(lastGraphExpression, lastGraphVariable, variables, userFunctions)
+        graphView.layout(0, 0, 600, 400)
+        graphView.draw(canvas)
+        val stream = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        pendingImageBytes = stream.toByteArray()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        intent.setType("image/png")
+        intent.putExtra(Intent.EXTRA_TITLE, "grafica.png")
+        try {
+            startActivityForResult(intent, EXPORT_IMAGE_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No se puede exportar la gráfica", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showBiometricPrompt() {
+        val executor = object : Executor {
+            override fun execute(command: Runnable) {
+                runOnUiThread(command)
+            }
+        }
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                showLockDialog()
+            }
+
+            override fun onAuthenticationFailed() {
+                Toast.makeText(this@MainActivity, "Huella no reconocida", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val prompt = BiometricPrompt.Builder(this)
+            .setTitle("Desbloquear calculadora")
+            .setNegativeButton("Cancelar", executor, object : DialogInterface.OnClickListener {
+                override fun onClick(dialog: DialogInterface?, which: Int) {
+                    showLockDialog()
+                }
+            })
+            .setDeviceCredentialAllowed(true)
+            .build()
+        prompt.authenticate(CancellationSignal(), executor, callback)
+    }
+
+    private fun showDecryptPasswordDialog(encrypted: String) {
+        val input = EditText(this)
+        input.hint = "Contraseña para descifrar"
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.isSingleLine = true
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Descifrar copia de seguridad")
+            .setView(input)
+            .setPositiveButton("Descifrar", null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val json = BackupCrypto.decrypt(encrypted, input.text.toString())
+                    importBackupJson(json)
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Contraseña incorrecta", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
     }
 
     private fun importBackup() {
@@ -820,23 +1470,39 @@ class MainActivity : Activity() {
             }
             EXPORT_REQUEST_CODE -> {
                 val uri = data?.data
-                val json = pendingBackupJson
-                if (uri != null && json != null) {
+                val content = pendingBackupJson
+                if (uri != null && content != null) {
+                    writeContent(uri, content)
+                }
+                pendingBackupJson = null
+            }
+            EXPORT_CSV_REQUEST_CODE -> {
+                val uri = data?.data
+                val content = pendingCsvBackup
+                if (uri != null && content != null) {
+                    writeContent(uri, content)
+                }
+                pendingCsvBackup = null
+            }
+            EXPORT_IMAGE_REQUEST_CODE -> {
+                val uri = data?.data
+                val bytes = pendingImageBytes
+                if (uri != null && bytes != null) {
                     try {
                         val output = contentResolver.openOutputStream(uri)
                         if (output != null) {
                             try {
-                                output.write(json.toByteArray(Charsets.UTF_8))
+                                output.write(bytes)
                             } finally {
                                 output.close()
                             }
                         }
-                        Toast.makeText(this, "Copia exportada", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "Gráfica exportada", Toast.LENGTH_SHORT).show()
                     } catch (_: Exception) {
-                        Toast.makeText(this, "No se pudo exportar", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "No se pudo exportar la gráfica", Toast.LENGTH_SHORT).show()
                     }
                 }
-                pendingBackupJson = null
+                pendingImageBytes = null
             }
             IMPORT_REQUEST_CODE -> {
                 val uri = data?.data
@@ -844,19 +1510,56 @@ class MainActivity : Activity() {
                     try {
                         val input = contentResolver.openInputStream(uri)
                         if (input != null) {
-                            val json = try {
+                            val encrypted = try {
                                 input.bufferedReader(Charsets.UTF_8).readText()
                             } finally {
                                 input.close()
                             }
-                            Toast.makeText(this, "Copia importada", Toast.LENGTH_SHORT).show()
-                            importBackupJson(json)
+                            showDecryptPasswordDialog(encrypted)
                         }
                     } catch (_: Exception) {
                         Toast.makeText(this, "No se pudo importar", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
+            IMPORT_CSV_REQUEST_CODE -> {
+                val uri = data?.data
+                if (uri != null) {
+                    try {
+                        val input = contentResolver.openInputStream(uri)
+                        if (input != null) {
+                            val csv = try {
+                                input.bufferedReader(Charsets.UTF_8).readText()
+                            } finally {
+                                input.close()
+                            }
+                            history.clear()
+                            history.addAll(CsvBackup.fromCsv(csv))
+                            saveHistory()
+                            Toast.makeText(this, "Copia CSV importada", Toast.LENGTH_SHORT).show()
+                            recreate()
+                        }
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "No se pudo importar CSV", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun writeContent(uri: Uri, content: String) {
+        try {
+            val output = contentResolver.openOutputStream(uri)
+            if (output != null) {
+                try {
+                    output.write(content.toByteArray(Charsets.UTF_8))
+                } finally {
+                    output.close()
+                }
+            }
+            Toast.makeText(this, "Copia exportada", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "No se pudo exportar", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1068,9 +1771,11 @@ class MainActivity : Activity() {
         drawButton.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
                 try {
+                    lastGraphExpression = expressionInput.text.toString().trim()
+                    lastGraphVariable = variableInput.text.toString().trim()
                     graphView.setExpression(
-                        expressionInput.text.toString().trim(),
-                        variableInput.text.toString().trim(),
+                        lastGraphExpression,
+                        lastGraphVariable,
                         this@MainActivity.variables,
                         this@MainActivity.userFunctions
                     )
@@ -1081,7 +1786,9 @@ class MainActivity : Activity() {
         })
         container.addView(drawButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        graphView.setExpression("x^2", "x", variables, userFunctions)
+        lastGraphExpression = "x^2"
+        lastGraphVariable = "x"
+        graphView.setExpression(lastGraphExpression, lastGraphVariable, variables, userFunctions)
         AlertDialog.Builder(this)
             .setTitle("Gráfica")
             .setView(container)
@@ -1253,7 +1960,7 @@ class MainActivity : Activity() {
         container.addView(secondInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val spinner = Spinner(this)
-        val options = arrayOf<CharSequence>("Suma", "Multiplicación", "Determinante", "Inversa")
+        val options = arrayOf<CharSequence>("Suma", "Multiplicación", "Determinante", "Inversa", "Transpuesta", "Traza", "Autovalores 2x2")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinner.adapter = adapter
@@ -1275,6 +1982,12 @@ class MainActivity : Activity() {
                         1 -> first.multiply(Matrix.parse(secondInput.text.toString())).toString()
                         2 -> FinancialCalculator.format(first.determinant())
                         3 -> first.inverse().toString()
+                        4 -> first.transpose().toString()
+                        5 -> FinancialCalculator.format(first.trace())
+                        6 -> {
+                            val eigenvalues = first.eigenvalues2x2()
+                            "[${FinancialCalculator.format(eigenvalues.first)}, ${FinancialCalculator.format(eigenvalues.second)}]"
+                        }
                         else -> throw IllegalArgumentException("Operación no válida")
                     }
                     Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
@@ -1366,5 +2079,8 @@ class MainActivity : Activity() {
         private const val VOICE_REQUEST_CODE = 100
         private const val EXPORT_REQUEST_CODE = 101
         private const val IMPORT_REQUEST_CODE = 102
+        private const val EXPORT_IMAGE_REQUEST_CODE = 103
+        private const val EXPORT_CSV_REQUEST_CODE = 104
+        private const val IMPORT_CSV_REQUEST_CODE = 105
     }
 }

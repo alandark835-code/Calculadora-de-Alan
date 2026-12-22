@@ -58,6 +58,19 @@ fun main() {
     converterVolume()
     converterSpeedTime()
     converterPressureEnergyData()
+    personalizationColors()
+    personalizationColumns()
+    personalizationInvalidColor()
+    equationLinearQuadratic()
+    equationSystem()
+    numericalRoots()
+    regressionLinear()
+    confidenceInterval()
+    matrixAdvanced()
+    voiceExpanded()
+    languageMenu()
+    backupCrypto()
+    csvBackup()
     println("CalculatorEngineTest: OK")
 }
 
@@ -445,6 +458,114 @@ private fun converterPressureEnergyData() {
     assertClose(100000.0, UnitConverter.convertPressure(1.0, "bar", "Pa"))
     assertClose(3600000.0, UnitConverter.convertEnergy(1.0, "kWh", "J"))
     assertClose(1000000.0, UnitConverter.convertData(1.0, "MB", "B"))
+}
+
+private fun personalizationColors() {
+    if (Personalization.parseHexColor("#00696D") != 0xFF00696D.toInt()) {
+        throw AssertionError("Color de acento no válido")
+    }
+    assertEquals("#00696D", Personalization.colorToHex(0xFF00696D.toInt()))
+    if (Personalization.parseHexColor("FFFFFF") != 0xFFFFFFFF.toInt()) {
+        throw AssertionError("Color blanco no válido")
+    }
+}
+
+private fun personalizationColumns() {
+    if (Personalization.columns(2) != 2 || Personalization.columns(4) != 4) {
+        throw AssertionError("Columnas no válidas")
+    }
+    var thrown = false
+    try {
+        Personalization.columns(1)
+    } catch (_: IllegalArgumentException) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("La validación de columnas no funciono")
+    }
+}
+
+private fun personalizationInvalidColor() {
+    var thrown = false
+    try {
+        Personalization.parseHexColor("#12")
+    } catch (_: IllegalArgumentException) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("El color inválido no fue detectado")
+    }
+}
+
+private fun equationLinearQuadratic() {
+    assertClose(2.0, EquationSolver.solveLinear(2.0, 3.0, 7.0))
+    assertEquals("[1.0, 2.0]", EquationSolver.solveQuadratic(1.0, -3.0, 2.0).toString())
+}
+
+private fun equationSystem() {
+    assertEquals("(2.0, 1.0)", EquationSolver.solveSystem2(2.0, 1.0, 5.0, 1.0, -1.0, 1.0).toString())
+}
+
+private fun numericalRoots() {
+    val roots = EquationSolver.numericalRoots("x^2-4", "x", -5.0, 5.0, 1000, emptyMap(), emptyMap())
+    if (roots.size != 2) {
+        throw AssertionError("Se esperaban dos raíces")
+    }
+    assertClose(-2.0, roots[0])
+    assertClose(2.0, roots[1])
+}
+
+private fun regressionLinear() {
+    val result = Regression.linear(listOf(1.0, 2.0, 3.0), listOf(2.0, 4.0, 6.0))
+    assertClose(2.0, result.slope)
+    assertClose(0.0, result.intercept)
+    assertClose(1.0, result.rSquared)
+}
+
+private fun confidenceInterval() {
+    val interval = Regression.confidenceInterval(listOf(1.0, 2.0, 3.0, 4.0, 5.0))
+    if (interval.first >= 3.0 || interval.second <= 3.0) {
+        throw AssertionError("El intervalo de confianza no es válido")
+    }
+}
+
+private fun matrixAdvanced() {
+    assertEquals("1 3\n2 4", Matrix.parse("1,2;3,4").transpose().toString())
+    assertClose(5.0, Matrix.parse("1,2;3,4").trace())
+    assertEquals("(2.0, 3.0)", Matrix.parse("2,0;0,3").eigenvalues2x2().toString())
+}
+
+private fun voiceExpanded() {
+    assertEquals("30 + 5", VoiceParser.parse("treinta mas cinco"))
+    assertEquals("5 * 2", VoiceParser.parse("cinco veces dos"))
+    assertEquals("1.5", VoiceParser.parse("uno punto cinco"))
+}
+
+private fun languageMenu() {
+    assertEquals("Equations", LanguageManager.translate("en", "menu_equations"))
+    assertEquals("Regresión", LanguageManager.translate("es", "menu_regression"))
+}
+
+private fun backupCrypto() {
+    val encrypted = BackupCrypto.encrypt("hola", "secreto")
+    assertEquals("hola", BackupCrypto.decrypt(encrypted, "secreto"))
+    var thrown = false
+    try {
+        BackupCrypto.decrypt(encrypted, "incorrecta")
+    } catch (_: Exception) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("La contraseña incorrecta no fue detectada")
+    }
+}
+
+private fun csvBackup() {
+    val history = listOf("2 + 3 = 5", "1,2 = 3")
+    val csv = CsvBackup.toCsv(history)
+    if (CsvBackup.fromCsv(csv) != history) {
+        throw AssertionError("El CSV no mantiene el historial")
+    }
 }
 
 private fun assertClose(expected: Double, actual: Double) {
