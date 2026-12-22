@@ -36,6 +36,14 @@ fun main() {
     converterLength()
     converterMass()
     converterTemperature()
+    fractionAddition()
+    fractionMultiplication()
+    baseConversion()
+    complexOperations()
+    matrixDeterminant()
+    matrixMultiplication()
+    matrixInverse()
+    matrixSingular()
     println("CalculatorEngineTest: OK")
 }
 
@@ -300,6 +308,59 @@ private fun converterTemperature() {
     assertClose(32.0, UnitConverter.convertTemperature(0.0, "C", "F"))
     assertClose(0.0, UnitConverter.convertTemperature(32.0, "F", "C"))
     assertClose(273.15, UnitConverter.convertTemperature(0.0, "C", "K"))
+}
+
+private fun fractionAddition() {
+    assertEquals("5/6", Fraction.of(1, 2).add(Fraction.of(1, 3)).toString())
+    assertClose(0.75, Fraction.parse("3/4").toDouble())
+}
+
+private fun fractionMultiplication() {
+    assertEquals("1/2", Fraction.of(2, 3).multiply(Fraction.of(3, 4)).toString())
+}
+
+private fun baseConversion() {
+    assertEquals("255", BaseConverter.fromBase("FF", 16).toString())
+    assertEquals("10", BaseConverter.fromBase("1010", 2).toString())
+    assertEquals("FF", BaseConverter.toBase(255, 16))
+    assertEquals("12", BaseConverter.toBase(10, 8))
+}
+
+private fun complexOperations() {
+    val first = ComplexNumber(1.0, 2.0)
+    val second = ComplexNumber(3.0, 4.0)
+    assertEquals("(4 + 6i)", first.add(second).toString())
+    assertEquals("(-5 + 10i)", first.multiply(second).toString())
+    assertClose(5.0, ComplexNumber(3.0, 4.0).modulus())
+}
+
+private fun matrixDeterminant() {
+    assertClose(-2.0, Matrix.parse("1,2;3,4").determinant())
+}
+
+private fun matrixMultiplication() {
+    val result = Matrix.parse("1,2;3,4").multiply(Matrix.parse("5,6;7,8"))
+    assertEquals("19 22\n43 50", result.toString())
+}
+
+private fun matrixInverse() {
+    val inverse = Matrix.parse("1,2;3,4").inverse()
+    assertClose(-2.0, inverse[0, 0])
+    assertClose(1.0, inverse[0, 1])
+    assertClose(1.5, inverse[1, 0])
+    assertClose(-0.5, inverse[1, 1])
+}
+
+private fun matrixSingular() {
+    var thrown = false
+    try {
+        Matrix.parse("1,2;2,4").inverse()
+    } catch (_: IllegalArgumentException) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("La matriz singular no fue detectada")
+    }
 }
 
 private fun assertClose(expected: Double, actual: Double) {

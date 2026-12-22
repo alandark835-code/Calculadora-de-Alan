@@ -1,8 +1,8 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 3.0 — fase 3
-Proyecto en Kotlin. La fase 3 añade estadística, permutaciones, combinaciones y conversor de unidades.
+## Aplicación Android 3.0 — fase 4
+Proyecto en Kotlin. La fase 4 añade fracciones, bases numéricas, números complejos y matrices.
 
 ### Funciones disponibles
 - Suma, resta, multiplicación, división y decimales.
@@ -14,6 +14,10 @@ Proyecto en Kotlin. La fase 3 añade estadística, permutaciones, combinaciones 
 - Estadística: media, mediana, moda y desviación estándar.
 - Permutaciones y combinaciones.
 - Conversor de longitud, masa y temperatura.
+- Fracciones exactas con operaciones básicas.
+- Conversión entre decimal, binario, octal y hexadecimal.
+- Números complejos: operaciones, módulo y argumento.
+- Matrices: suma, multiplicación, determinante e inversa.
 - Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Tema claro u oscuro.
 - Expresión visible mientras se escribe.

@@ -281,7 +281,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -292,6 +292,10 @@ class MainActivity : Activity() {
                         2 -> this@MainActivity.showStatisticsDialog()
                         3 -> this@MainActivity.showCombinatoricsDialog()
                         4 -> this@MainActivity.showConverterDialog()
+                        5 -> this@MainActivity.showFractionsDialog()
+                        6 -> this@MainActivity.showBasesDialog()
+                        7 -> this@MainActivity.showComplexDialog()
+                        8 -> this@MainActivity.showMatrixDialog()
                     }
                 }
             })
@@ -529,6 +533,203 @@ class MainActivity : Activity() {
                     dialog.dismiss()
                 } catch (_: Exception) {
                     Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showFractionsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val firstInput = EditText(this)
+        firstInput.hint = "Primera fracción, ej: 1/2"
+        firstInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(firstInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val secondInput = EditText(this)
+        secondInput.hint = "Segunda fracción, ej: 1/3"
+        secondInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(secondInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Suma", "Resta", "Multiplicación", "División")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Fracciones")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val first = Fraction.parse(firstInput.text.toString())
+                    val second = Fraction.parse(secondInput.text.toString())
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> first.add(second).toString()
+                        1 -> first.subtract(second).toString()
+                        2 -> first.multiply(second).toString()
+                        3 -> first.divide(second).toString()
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa las fracciones", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showBasesDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val valueInput = EditText(this)
+        valueInput.hint = "Valor"
+        valueInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(valueInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val bases = arrayOf<CharSequence>("10", "2", "8", "16")
+        val fromSpinner = Spinner(this)
+        val fromAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, bases)
+        fromAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        fromSpinner.adapter = fromAdapter
+        container.addView(fromSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val toSpinner = Spinner(this)
+        val toAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, bases)
+        toAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        toSpinner.adapter = toAdapter
+        toSpinner.setSelection(1)
+        container.addView(toSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Bases numéricas")
+            .setView(container)
+            .setPositiveButton("Convertir", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val fromBase = fromSpinner.selectedItem.toString().toInt()
+                    val toBase = toSpinner.selectedItem.toString().toInt()
+                    val value = BaseConverter.fromBase(valueInput.text.toString(), fromBase)
+                    val result = BaseConverter.toBase(value, toBase)
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa el valor y las bases", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showComplexDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val firstInput = EditText(this)
+        firstInput.hint = "Primer complejo: real,imag"
+        firstInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(firstInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val secondInput = EditText(this)
+        secondInput.hint = "Segundo complejo: real,imag"
+        secondInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(secondInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Suma", "Resta", "Multiplicación", "División", "Módulo", "Argumento")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Números complejos")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val first = ComplexNumber.parse(firstInput.text.toString())
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> first.add(ComplexNumber.parse(secondInput.text.toString())).toString()
+                        1 -> first.subtract(ComplexNumber.parse(secondInput.text.toString())).toString()
+                        2 -> first.multiply(ComplexNumber.parse(secondInput.text.toString())).toString()
+                        3 -> first.divide(ComplexNumber.parse(secondInput.text.toString())).toString()
+                        4 -> FinancialCalculator.format(first.modulus())
+                        5 -> FinancialCalculator.format(first.argument())
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los números complejos", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showMatrixDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val firstInput = EditText(this)
+        firstInput.hint = "Matriz: 1,2;3,4"
+        firstInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(firstInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val secondInput = EditText(this)
+        secondInput.hint = "Segunda matriz: 5,6;7,8"
+        secondInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(secondInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Suma", "Multiplicación", "Determinante", "Inversa")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Matrices")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val first = Matrix.parse(firstInput.text.toString())
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> first.add(Matrix.parse(secondInput.text.toString())).toString()
+                        1 -> first.multiply(Matrix.parse(secondInput.text.toString())).toString()
+                        2 -> FinancialCalculator.format(first.determinant())
+                        3 -> first.inverse().toString()
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa las matrices", Toast.LENGTH_SHORT).show()
                 }
             }
         })
