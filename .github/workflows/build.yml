@@ -11,10 +11,14 @@ jobs:
       ANDROID_HOME: /usr/local/android-sdk
       KOTLIN_HOME: /tmp/kotlinc
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
-          fetch-depth: 1
+      - name: Download source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          gh api "repos/$REPO/tarball/$REF" > /tmp/source.tar.gz
+          tar -xzf /tmp/source.tar.gz -C "$GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
