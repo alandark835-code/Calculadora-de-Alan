@@ -21,6 +21,7 @@ mkdir -p "$OUT/gen" "$OUT/java-classes" "$OUT/kotlin-classes" "$OUT/dex" "$TEST_
 kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorEngine.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/ExpressionParser.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/FinancialCalculator.kt" \
     "$ROOT/app/src/test/kotlin/com/alan/calculadora/CalculatorEngineTest.kt" \
     -include-runtime \
     -d "$OUT/tests.jar"
@@ -34,8 +35,8 @@ java -cp "$OUT/tests.jar" com.alan.calculadora.CalculatorEngineTestKt
     --java "$OUT/gen" \
     --min-sdk-version 23 \
     --target-sdk-version 34 \
-    --version-code 3 \
-    --version-name "3.0-phase1" \
+    --version-code 4 \
+    --version-name "3.0-phase2" \
     "$OUT/resources.zip"
 
 find "$OUT/gen" -name '*.java' > "$OUT/java-sources.txt"
@@ -45,6 +46,7 @@ javac -source 8 -target 8 -bootclasspath "$PLATFORM" -classpath "$PLATFORM" \
 kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorEngine.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/ExpressionParser.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/FinancialCalculator.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/MainActivity.kt" \
     -classpath "$PLATFORM:$OUT/java-classes" \
     -jvm-target 1.8 \

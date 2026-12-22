@@ -24,6 +24,10 @@ fun main() {
     parserFunctions()
     parserPi()
     parserError()
+    financialCompoundInterest()
+    financialLoanPayment()
+    financialVatAndTip()
+    financialInvalidInput()
     println("CalculatorEngineTest: OK")
 }
 
@@ -222,6 +226,37 @@ private fun parserError() {
     assertEquals("Error", engine.evaluateExpression("5 / 0"))
     engine.clear()
     assertDisplay(engine, "0")
+}
+
+private fun financialCompoundInterest() {
+    assertClose(1210.0, FinancialCalculator.compoundInterest(1000.0, 10.0, 2.0))
+}
+
+private fun financialLoanPayment() {
+    assertClose(88.8487886783416, FinancialCalculator.loanPayment(1000.0, 12.0, 12))
+}
+
+private fun financialVatAndTip() {
+    assertClose(121.0, FinancialCalculator.vat(100.0, 21.0))
+    assertClose(10.0, FinancialCalculator.tip(100.0, 10.0))
+}
+
+private fun financialInvalidInput() {
+    var thrown = false
+    try {
+        FinancialCalculator.loanPayment(1000.0, 12.0, 0)
+    } catch (_: IllegalArgumentException) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("La validacion no funciono")
+    }
+}
+
+private fun assertClose(expected: Double, actual: Double) {
+    if (Math.abs(expected - actual) > 0.0001) {
+        throw AssertionError("Esperado $expected pero fue $actual")
+    }
 }
 
 private fun assertDisplay(engine: CalculatorEngine, expected: String) {

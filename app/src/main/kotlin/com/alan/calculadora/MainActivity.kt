@@ -8,13 +8,17 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.util.ArrayList
@@ -52,6 +56,7 @@ class MainActivity : Activity() {
         scientificButton = addTopButton(topBar, if (scientificMode) "Básica" else "Científica", ACTION_SCIENTIFIC)
         addTopButton(topBar, if (darkMode) "Claro" else "Oscuro", ACTION_THEME)
         addTopButton(topBar, "Copiar", ACTION_COPY)
+        addTopButton(topBar, "Más", ACTION_MORE)
 
         expressionView = TextView(this)
         expressionView.textSize = 18f
@@ -78,7 +83,7 @@ class MainActivity : Activity() {
     private fun addTopButton(bar: LinearLayout, label: String, action: Int): Button {
         val button = Button(this)
         button.text = label
-        button.textSize = 12f
+        button.textSize = 11f
         button.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
                 handleTopAction(action)
@@ -104,6 +109,7 @@ class MainActivity : Activity() {
                 recreate()
             }
             ACTION_COPY -> copyResult()
+            ACTION_MORE -> showMoreDialog()
         }
     }
 
@@ -206,10 +212,7 @@ class MainActivity : Activity() {
             }
         }
         updateDisplays()
-        if (engine.calculationCount > recordedCalculationCount) {
-            recordedCalculationCount = engine.calculationCount
-            addHistory(engine.lastExpression + " = " + engine.lastResult)
-        }
+        recordCalculation()
     }
 
     private fun updateDisplays() {
@@ -276,6 +279,110 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showMoreDialog() {
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas")
+        AlertDialog.Builder(this)
+            .setTitle("Más")
+            .setItems(options, object : DialogInterface.OnClickListener {
+                override fun onClick(dialog: DialogInterface?, which: Int) {
+                    when (which) {
+                        0 -> this@MainActivity.showExpressionDialog()
+                        1 -> this@MainActivity.showFinancialDialog()
+                    }
+                }
+            })
+            .show()
+    }
+
+    private fun showExpressionDialog() {
+        val input = EditText(this)
+        input.hint = "Ej: (2 + 3) * 4"
+        input.isSingleLine = true
+        input.inputType = InputType.TYPE_CLASS_TEXT
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Expresión completa")
+            .setView(input)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                val expression = input.text.toString().trim()
+                if (expression.isEmpty()) {
+                    input.error = "Escribe una expresión"
+                    return
+                }
+                engine.evaluateExpression(expression)
+                this@MainActivity.updateDisplays()
+                this@MainActivity.recordCalculation()
+                dialog.dismiss()
+            }
+        })
+    }
+
+    private fun showFinancialDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Interés compuesto", "Cuota de préstamo", "IVA", "Propina")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val valueInput = EditText(this)
+        valueInput.hint = "Valor base"
+        valueInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(valueInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val percentInput = EditText(this)
+        percentInput.hint = "Porcentaje"
+        percentInput.inputType = valueInput.inputType
+        container.addView(percentInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val termInput = EditText(this)
+        termInput.hint = "Años o meses"
+        termInput.inputType = valueInput.inputType
+        container.addView(termInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Finanzas")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val value = valueInput.text.toString().toDouble()
+                    val percent = percentInput.text.toString().toDouble()
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> FinancialCalculator.compoundInterest(value, percent, termInput.text.toString().toDouble())
+                        1 -> FinancialCalculator.loanPayment(value, percent, termInput.text.toString().toInt())
+                        2 -> FinancialCalculator.vat(value, percent)
+                        3 -> FinancialCalculator.tip(value, percent)
+                        else -> throw IllegalArgumentException("Opción no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: ${FinancialCalculator.format(result)}", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun recordCalculation() {
+        if (engine.calculationCount > recordedCalculationCount) {
+            recordedCalculationCount = engine.calculationCount
+            addHistory(engine.lastExpression + " = " + engine.lastResult)
+        }
+    }
+
     private fun dp(value: Int): Int {
         return Math.round(value * resources.displayMetrics.density).toInt()
     }
@@ -285,5 +392,6 @@ class MainActivity : Activity() {
         private const val ACTION_SCIENTIFIC = 1
         private const val ACTION_THEME = 2
         private const val ACTION_COPY = 3
+        private const val ACTION_MORE = 4
     }
 }
