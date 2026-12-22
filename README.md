@@ -1,46 +1,32 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 3.0 — fase 8
-Proyecto en Kotlin. La fase 8 añade modo presentación, tema automático, conversor ampliado, daltonismo, bloqueo PIN, gestos y soporte para tabletas.
+## Aplicación Android 3.0 estable
+Calculadora nativa en Kotlin, sin Gradle ni dependencias externas.
 
-### Funciones disponibles
-- Suma, resta, multiplicación, división y decimales.
-- Porcentaje, borrado y limpieza.
+### Funciones
+- Operaciones básicas, decimales, porcentaje, borrado y limpieza.
+- Expresiones con precedencia, paréntesis, potencias, funciones científicas y constantes.
 - Modo científico: raíz cuadrada, cuadrado, potencia, π, seno, coseno, tangente y logaritmo.
-- Expresiones como `2 + 3 * 4`, `(2 + 3) * 4` y `sqrt(9) + sin(30)`.
-- Entrada de expresiones completas desde el menú Más.
 - Cálculos financieros: interés compuesto, cuotas de préstamo, IVA y propina.
 - Estadística: media, mediana, moda y desviación estándar.
 - Permutaciones y combinaciones.
-- Conversor de longitud, masa y temperatura.
-- Fracciones exactas con operaciones básicas.
-- Conversión entre decimal, binario, octal y hexadecimal.
-- Números complejos: operaciones, módulo y argumento.
-- Matrices: suma, multiplicación, determinante e inversa.
+- Conversor de longitud, masa, temperatura, área, volumen, velocidad, tiempo, presión, energía y datos.
+- Fracciones exactas y conversión entre decimal, binario, octal y hexadecimal.
+- Números complejos y matrices.
 - Variables y funciones propias.
-- Derivadas e integrales numéricas.
-- Gráficas de funciones.
+- Derivadas, integrales numéricas y gráficas de funciones.
+- Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Widget de pantalla principal con el último resultado.
 - Comandos de voz en español.
 - Exportación e importación de copias de seguridad JSON.
-- Descripciones para lectores de pantalla y botones más grandes.
 - Multiidioma básico: español e inglés.
-- Temas claro, oscuro, alto contraste y OLED.
-- Workflow de CI para ejecutar pruebas y compilar el APK.
-- Modo presentación con letras y botones más grandes.
-- Tema automático según la hora del día.
-- Tema para daltonismo.
-- Conversor ampliado: área, volumen, velocidad, tiempo, presión, energía y datos.
-- Bloqueo opcional con PIN.
-- Gestos de deslizar para borrar o copiar.
+- Temas claro, oscuro, alto contraste, OLED y daltonismo.
+- Modo presentación y tema automático según la hora.
+- Bloqueo opcional con PIN y gestos de deslizar.
+- Accesibilidad con descripciones y botones más grandes.
 - Soporte para tabletas y Chromebooks.
-- Historial de los últimos 50 cálculos guardado en el dispositivo.
-- Tema claro u oscuro.
-- Expresión visible mientras se escribe.
-- Copiado del resultado al portapapeles.
-
-Las demás funciones anunciadas para la 3.0 se agregarán en fases posteriores.
+- Workflow de CI para ejecutar pruebas y compilar el APK.
 
 ### Requisitos
 - JDK 17
