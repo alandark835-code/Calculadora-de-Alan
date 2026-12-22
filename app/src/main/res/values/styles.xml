@@ -32,4 +32,12 @@
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="AppThemeDaltonism" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#001A33</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:colorAccent">#FFD54F</item>
+        <item name="android:statusBarColor">#001A33</item>
+        <item name="android:navigationBarColor">#001A33</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

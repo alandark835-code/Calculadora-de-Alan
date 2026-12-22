@@ -1,8 +1,8 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 3.0 — fase 7
-Proyecto en Kotlin. La fase 7 añade multiidioma básico, temas avanzados y CI con GitHub Actions.
+## Aplicación Android 3.0 — fase 8
+Proyecto en Kotlin. La fase 8 añade modo presentación, tema automático, conversor ampliado, daltonismo, bloqueo PIN, gestos y soporte para tabletas.
 
 ### Funciones disponibles
 - Suma, resta, multiplicación, división y decimales.
@@ -28,6 +28,13 @@ Proyecto en Kotlin. La fase 7 añade multiidioma básico, temas avanzados y CI c
 - Multiidioma básico: español e inglés.
 - Temas claro, oscuro, alto contraste y OLED.
 - Workflow de CI para ejecutar pruebas y compilar el APK.
+- Modo presentación con letras y botones más grandes.
+- Tema automático según la hora del día.
+- Tema para daltonismo.
+- Conversor ampliado: área, volumen, velocidad, tiempo, presión, energía y datos.
+- Bloqueo opcional con PIN.
+- Gestos de deslizar para borrar o copiar.
+- Soporte para tabletas y Chromebooks.
 - Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Tema claro u oscuro.
 - Expresión visible mientras se escribe.

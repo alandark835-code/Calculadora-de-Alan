@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
@@ -28,6 +29,7 @@ import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.ArrayList
+import java.util.Calendar
 
 class MainActivity : Activity() {
     private lateinit var engine: CalculatorEngine
@@ -38,6 +40,10 @@ class MainActivity : Activity() {
     private lateinit var preferences: SharedPreferences
     private var themeMode = 0
     private var language = "es"
+    private var presentationMode = false
+    private var autoTheme = false
+    private var lockEnabled = false
+    private var lockPin = ""
     private var scientificMode = false
     private val history = ArrayList<String>()
     private val variables = HashMap<String, Double>()
@@ -49,11 +55,20 @@ class MainActivity : Activity() {
         preferences = getSharedPreferences("calculadora", MODE_PRIVATE)
         themeMode = preferences.getInt("theme_mode", 0)
         language = preferences.getString("language", "es") ?: "es"
+        presentationMode = preferences.getBoolean("presentation_mode", false)
+        autoTheme = preferences.getBoolean("auto_theme", false)
+        lockEnabled = preferences.getBoolean("lock_enabled", false)
+        lockPin = preferences.getString("lock_pin", "") ?: ""
+        if (autoTheme) {
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            themeMode = if (hour >= 6 && hour < 18) 0 else 1
+        }
         when (themeMode) {
             0 -> setTheme(R.style.AppTheme)
             1 -> setTheme(R.style.AppThemeDark)
             2 -> setTheme(R.style.AppThemeHighContrast)
             3 -> setTheme(R.style.AppThemeOled)
+            4 -> setTheme(R.style.AppThemeDaltonism)
         }
         super.onCreate(savedInstanceState)
         engine = CalculatorEngine()
@@ -76,7 +91,7 @@ class MainActivity : Activity() {
 
         expressionView = TextView(this)
         expressionView.contentDescription = "Expresión actual"
-        expressionView.textSize = 18f
+        expressionView.textSize = if (presentationMode) 24f else 18f
         expressionView.gravity = Gravity.END
         expressionView.isSingleLine = true
         expressionView.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -84,11 +99,12 @@ class MainActivity : Activity() {
 
         display = TextView(this)
         display.contentDescription = "Resultado"
-        display.textSize = 42f
+        display.textSize = if (presentationMode) 56f else 42f
         display.gravity = Gravity.END or Gravity.BOTTOM
         display.isSingleLine = true
         display.setPadding(dp(8), dp(8), dp(8), dp(8))
         root.addView(display, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(100)))
+        setupGestures(display)
 
         grid = GridLayout(this)
         grid.columnCount = 4
@@ -97,6 +113,9 @@ class MainActivity : Activity() {
         updateDisplays()
         setContentView(scrollView)
         CalculatorWidgetProvider.updateWidget(this)
+        if (lockEnabled) {
+            showLockDialog()
+        }
     }
 
     private fun addTopButton(bar: LinearLayout, label: String, action: Int): Button {
@@ -125,7 +144,8 @@ class MainActivity : Activity() {
             }
             ACTION_THEME -> {
                 themeMode = if (themeMode == 0) 1 else 0
-                preferences.edit().putInt("theme_mode", themeMode).apply()
+                autoTheme = false
+                preferences.edit().putInt("theme_mode", themeMode).putBoolean("auto_theme", false).apply()
                 recreate()
             }
             ACTION_COPY -> copyResult()
@@ -191,7 +211,7 @@ class MainActivity : Activity() {
         val button = Button(this)
         button.text = label
         button.contentDescription = label
-        button.textSize = 24f
+        button.textSize = if (presentationMode) 32f else 24f
         button.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
                 handleClick((view as Button).text.toString())
@@ -301,7 +321,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas", "Presentación", "Tema automático", "Bloqueo")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -324,6 +344,9 @@ class MainActivity : Activity() {
                         14 -> this@MainActivity.importBackup()
                         15 -> this@MainActivity.showLanguageDialog()
                         16 -> this@MainActivity.showThemesDialog()
+                        17 -> this@MainActivity.togglePresentationMode()
+                        18 -> this@MainActivity.toggleAutoTheme()
+                        19 -> this@MainActivity.showLockSettingsDialog()
                     }
                 }
             })
@@ -511,7 +534,7 @@ class MainActivity : Activity() {
         container.setPadding(dp(16), dp(8), dp(16), dp(8))
 
         val categorySpinner = Spinner(this)
-        val categories = arrayOf<CharSequence>("Longitud", "Masa", "Temperatura")
+        val categories = arrayOf<CharSequence>("Longitud", "Masa", "Temperatura", "Área", "Volumen", "Velocidad", "Tiempo", "Presión", "Energía", "Datos")
         val categoryAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, categories)
         categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         categorySpinner.adapter = categoryAdapter
@@ -555,6 +578,13 @@ class MainActivity : Activity() {
                         0 -> UnitConverter.convertLength(value, from, to)
                         1 -> UnitConverter.convertMass(value, from, to)
                         2 -> UnitConverter.convertTemperature(value, from, to)
+                        3 -> UnitConverter.convertArea(value, from, to)
+                        4 -> UnitConverter.convertVolume(value, from, to)
+                        5 -> UnitConverter.convertSpeed(value, from, to)
+                        6 -> UnitConverter.convertTime(value, from, to)
+                        7 -> UnitConverter.convertPressure(value, from, to)
+                        8 -> UnitConverter.convertEnergy(value, from, to)
+                        9 -> UnitConverter.convertData(value, from, to)
                         else -> throw IllegalArgumentException("Categoría no válida")
                     }
                     Toast.makeText(this@MainActivity, "Resultado: ${FinancialCalculator.format(result)} $to", Toast.LENGTH_LONG).show()
@@ -562,6 +592,124 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
                 }
+            }
+        })
+    }
+
+    private fun togglePresentationMode() {
+        presentationMode = !presentationMode
+        preferences.edit().putBoolean("presentation_mode", presentationMode).apply()
+        recreate()
+    }
+
+    private fun toggleAutoTheme() {
+        autoTheme = !autoTheme
+        preferences.edit().putBoolean("auto_theme", autoTheme).apply()
+        recreate()
+    }
+
+    private fun showLockSettingsDialog() {
+        if (lockEnabled) {
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("Bloqueo")
+                .setMessage("El bloqueo está activo")
+                .setPositiveButton("Desactivar", null)
+                .setNegativeButton(t("cancel"), null)
+                .create()
+            dialog.show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+                override fun onClick(view: View) {
+                    lockEnabled = false
+                    preferences.edit().putBoolean("lock_enabled", false).apply()
+                    dialog.dismiss()
+                }
+            })
+        } else {
+            val input = EditText(this)
+            input.hint = "PIN de al menos 4 dígitos"
+            input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            input.isSingleLine = true
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("Activar bloqueo")
+                .setView(input)
+                .setPositiveButton("Guardar", null)
+                .setNegativeButton(t("cancel"), null)
+                .create()
+            dialog.show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+                override fun onClick(view: View) {
+                    val pin = input.text.toString()
+                    if (pin.length < 4) {
+                        input.error = "PIN demasiado corto"
+                        return
+                    }
+                    lockEnabled = true
+                    lockPin = pin
+                    preferences.edit().putBoolean("lock_enabled", true).putString("lock_pin", pin).apply()
+                    dialog.dismiss()
+                }
+            })
+        }
+    }
+
+    private fun showLockDialog() {
+        val input = EditText(this)
+        input.hint = "PIN"
+        input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        input.isSingleLine = true
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Introduce el PIN")
+            .setView(input)
+            .setPositiveButton("Desbloquear", null)
+            .setNegativeButton("Salir", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                if (input.text.toString() == lockPin) {
+                    dialog.dismiss()
+                } else {
+                    input.error = "PIN incorrecto"
+                    input.text.clear()
+                }
+            }
+        })
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                finish()
+            }
+        })
+    }
+
+    private fun setupGestures(view: View) {
+        var startX = 0f
+        var startY = 0f
+        var startTime = 0L
+        view.setOnTouchListener(object : View.OnTouchListener {
+            override fun onTouch(view: View, event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = event.x
+                        startY = event.y
+                        startTime = System.currentTimeMillis()
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val dx = event.x - startX
+                        val dy = event.y - startY
+                        val duration = System.currentTimeMillis() - startTime
+                        if (duration < 500 && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 100) {
+                            if (dx < 0) {
+                                engine.clear()
+                                updateDisplays()
+                            } else {
+                                copyResult()
+                            }
+                            return true
+                        }
+                    }
+                }
+                return false
             }
         })
     }
@@ -581,7 +729,7 @@ class MainActivity : Activity() {
     }
 
     private fun showThemesDialog() {
-        val options = arrayOf<CharSequence>("Claro", "Oscuro", "Alto contraste", "OLED")
+        val options = arrayOf<CharSequence>("Claro", "Oscuro", "Alto contraste", "OLED", "Daltonismo")
         AlertDialog.Builder(this)
             .setTitle("Temas")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -1143,6 +1291,13 @@ class MainActivity : Activity() {
             0 -> arrayOf<CharSequence>("mm", "cm", "m", "km", "in", "ft", "yd", "mi")
             1 -> arrayOf<CharSequence>("mg", "g", "kg", "t", "lb", "oz")
             2 -> arrayOf<CharSequence>("C", "F", "K")
+            3 -> arrayOf<CharSequence>("mm2", "cm2", "m2", "km2", "in2", "ft2", "acre", "ha")
+            4 -> arrayOf<CharSequence>("mm3", "cm3", "m3", "km3", "in3", "ft3", "l", "gal")
+            5 -> arrayOf<CharSequence>("m/s", "km/h", "mph", "knot")
+            6 -> arrayOf<CharSequence>("ms", "s", "min", "h", "day")
+            7 -> arrayOf<CharSequence>("Pa", "kPa", "bar", "atm", "psi")
+            8 -> arrayOf<CharSequence>("J", "kJ", "cal", "kcal", "Wh", "kWh")
+            9 -> arrayOf<CharSequence>("B", "KB", "MB", "GB", "KiB", "MiB", "GiB")
             else -> arrayOf<CharSequence>()
         }
         val fromAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, units)

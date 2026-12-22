@@ -45,8 +45,8 @@ java -cp "$OUT/tests.jar" com.alan.calculadora.CalculatorEngineTestKt
     --java "$OUT/gen" \
     --min-sdk-version 23 \
     --target-sdk-version 34 \
-    --version-code 9 \
-    --version-name "3.0-phase7" \
+    --version-code 10 \
+    --version-name "3.0-phase8" \
     "$OUT/resources.zip"
 
 find "$OUT/gen" -name '*.java' > "$OUT/java-sources.txt"

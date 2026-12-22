@@ -54,6 +54,10 @@ fun main() {
     voiceParserAccents()
     languageSpanish()
     languageEnglish()
+    converterArea()
+    converterVolume()
+    converterSpeedTime()
+    converterPressureEnergyData()
     println("CalculatorEngineTest: OK")
 }
 
@@ -422,6 +426,25 @@ private fun languageSpanish() {
 private fun languageEnglish() {
     assertEquals("History", LanguageManager.translate("en", "history"))
     assertEquals("Calculate", LanguageManager.translate("en", "calculate"))
+}
+
+private fun converterArea() {
+    assertClose(10000.0, UnitConverter.convertArea(1.0, "m2", "cm2"))
+}
+
+private fun converterVolume() {
+    assertClose(0.001, UnitConverter.convertVolume(1.0, "l", "m3"))
+}
+
+private fun converterSpeedTime() {
+    assertClose(100.0 / 3.6, UnitConverter.convertSpeed(100.0, "km/h", "m/s"))
+    assertClose(60.0, UnitConverter.convertTime(1.0, "h", "min"))
+}
+
+private fun converterPressureEnergyData() {
+    assertClose(100000.0, UnitConverter.convertPressure(1.0, "bar", "Pa"))
+    assertClose(3600000.0, UnitConverter.convertEnergy(1.0, "kWh", "J"))
+    assertClose(1000000.0, UnitConverter.convertData(1.0, "MB", "B"))
 }
 
 private fun assertClose(expected: Double, actual: Double) {
