@@ -7,4 +7,37 @@
         <item name="android:statusBarColor">#00696D</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#80CBC4</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:statusBarColor">#004D40</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="AppThemeHighContrast" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#FFFF00</item>
+        <item name="android:colorAccent">#FFFF00</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppThemeOled" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:colorAccent">#80CBC4</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="AppThemeDaltonism" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#001A33</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:colorAccent">#FFD54F</item>
+        <item name="android:statusBarColor">#001A33</item>
+        <item name="android:navigationBarColor">#001A33</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
