@@ -7,4 +7,11 @@
         <item name="android:statusBarColor">#00696D</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#80CBC4</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:statusBarColor">#004D40</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

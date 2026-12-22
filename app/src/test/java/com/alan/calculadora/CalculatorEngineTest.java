@@ -11,6 +11,13 @@ public final class CalculatorEngineTest {
         percentage();
         backspace();
         newEntryAfterResult();
+        squareRoot();
+        square();
+        power();
+        piConstant();
+        sine();
+        logarithm();
+        expressionAndHistory();
         System.out.println("CalculatorEngineTest: OK");
     }
 
@@ -107,9 +114,76 @@ public final class CalculatorEngineTest {
         assertDisplay(engine, "7");
     }
 
+    private static void squareRoot() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('9');
+        engine.applyUnary("sqrt");
+        assertDisplay(engine, "3");
+    }
+
+    private static void square() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('5');
+        engine.applyUnary("square");
+        assertDisplay(engine, "25");
+    }
+
+    private static void power() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('2');
+        engine.setOperation("^");
+        engine.inputDigit('3');
+        engine.pressEquals();
+        assertDisplay(engine, "8");
+    }
+
+    private static void piConstant() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('2');
+        engine.setOperation("*");
+        engine.inputConstant(Math.PI);
+        engine.pressEquals();
+        assertDisplay(engine, "6.28318530718");
+    }
+
+    private static void sine() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('3');
+        engine.inputDigit('0');
+        engine.applyUnary("sin");
+        assertDisplay(engine, "0.5");
+    }
+
+    private static void logarithm() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('1');
+        engine.inputDigit('0');
+        engine.inputDigit('0');
+        engine.applyUnary("log");
+        assertDisplay(engine, "2");
+    }
+
+    private static void expressionAndHistory() {
+        CalculatorEngine engine = new CalculatorEngine();
+        engine.inputDigit('2');
+        engine.setOperation("+");
+        engine.inputDigit('3');
+        assertEquals("2 + 3", engine.getExpression());
+        engine.pressEquals();
+        assertEquals("2 + 3", engine.getLastExpression());
+        assertEquals("5", engine.getLastResult());
+        if (engine.getCalculationCount() != 1) {
+            throw new AssertionError("El calculo no quedo registrado");
+        }
+    }
+
     private static void assertDisplay(CalculatorEngine engine, String expected) {
-        if (!expected.equals(engine.getDisplay())) {
-            throw new AssertionError("Esperado " + expected + " pero fue " + engine.getDisplay());
+        assertEquals(expected, engine.getDisplay());
+    }
+
+    private static void assertEquals(String expected, String actual) {
+        if (!expected.equals(actual)) {
+            throw new AssertionError("Esperado " + expected + " pero fue " + actual);
         }
     }
 }

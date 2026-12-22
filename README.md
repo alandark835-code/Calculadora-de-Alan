@@ -1,8 +1,17 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android
-Calculadora nativa en Java con suma, resta, multiplicación, división, decimales, porcentaje, borrado y limpieza. El proyecto no necesita Gradle ni dependencias externas.
+## Aplicación Android v2.0
+Calculadora nativa en Java, sin Gradle ni dependencias externas.
+
+### Funciones
+- Suma, resta, multiplicación, división y decimales.
+- Porcentaje, borrado y limpieza.
+- Modo científico: raíz cuadrada, cuadrado, potencia, π, seno, coseno, tangente y logaritmo.
+- Historial de los últimos 50 cálculos guardado en el dispositivo.
+- Tema claro u oscuro.
+- Expresión visible mientras se escribe.
+- Copiado del resultado al portapapeles.
 
 ### Requisitos
 - JDK 17

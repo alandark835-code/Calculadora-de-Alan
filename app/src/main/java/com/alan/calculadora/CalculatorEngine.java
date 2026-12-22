@@ -9,9 +9,33 @@ public final class CalculatorEngine {
     private Double stored = null;
     private String pendingOperation = null;
     private boolean overwrite = true;
+    private String lastExpression = "";
+    private String lastResult = "";
+    private int calculationCount = 0;
 
     public String getDisplay() {
         return current;
+    }
+
+    public String getExpression() {
+        if (pendingOperation == null) {
+            return "";
+        }
+        String left = stored == null ? "" : format(stored);
+        String right = overwrite ? "" : current;
+        return left + " " + operationSymbol(pendingOperation) + (right.isEmpty() ? "" : " " + right);
+    }
+
+    public String getLastExpression() {
+        return lastExpression;
+    }
+
+    public String getLastResult() {
+        return lastResult;
+    }
+
+    public int getCalculationCount() {
+        return calculationCount;
     }
 
     public void inputDigit(char digit) {
@@ -37,6 +61,49 @@ public final class CalculatorEngine {
         } else if (!current.contains(".")) {
             current = current + ".";
         }
+    }
+
+    public void inputConstant(double value) {
+        current = format(value);
+        overwrite = pendingOperation == null;
+    }
+
+    public void applyUnary(String operation) {
+        if (current.equals("Error") || (overwrite && pendingOperation != null)) {
+            return;
+        }
+        boolean hasPendingOperation = pendingOperation != null;
+        double value = Double.parseDouble(current);
+        double result;
+        if (operation.equals("sqrt")) {
+            if (value < 0.0) {
+                showError();
+                return;
+            }
+            result = Math.sqrt(value);
+        } else if (operation.equals("square")) {
+            result = value * value;
+        } else if (operation.equals("sin")) {
+            result = Math.sin(Math.toRadians(value));
+        } else if (operation.equals("cos")) {
+            result = Math.cos(Math.toRadians(value));
+        } else if (operation.equals("tan")) {
+            result = Math.tan(Math.toRadians(value));
+        } else if (operation.equals("log")) {
+            if (value <= 0.0) {
+                showError();
+                return;
+            }
+            result = Math.log10(value);
+        } else {
+            throw new IllegalStateException("Operacion no valida");
+        }
+        if (Double.isNaN(result) || Double.isInfinite(result)) {
+            showError();
+            return;
+        }
+        current = format(result);
+        overwrite = !hasPendingOperation;
     }
 
     public void backspace() {
@@ -85,7 +152,11 @@ public final class CalculatorEngine {
         if (current.equals("Error") || pendingOperation == null || overwrite) {
             return;
         }
+        String expression = getExpression();
         if (evaluate()) {
+            lastExpression = expression;
+            lastResult = current;
+            calculationCount++;
             pendingOperation = null;
             stored = null;
             overwrite = true;
@@ -108,6 +179,8 @@ public final class CalculatorEngine {
                 return false;
             }
             result = left / right;
+        } else if (pendingOperation.equals("^")) {
+            result = Math.pow(left, right);
         } else {
             throw new IllegalStateException("Operacion no valida");
         }
@@ -126,6 +199,22 @@ public final class CalculatorEngine {
         stored = null;
         pendingOperation = null;
         overwrite = true;
+    }
+
+    private static String operationSymbol(String operation) {
+        if (operation.equals("*")) {
+            return "×";
+        }
+        if (operation.equals("/")) {
+            return "÷";
+        }
+        if (operation.equals("-")) {
+            return "−";
+        }
+        if (operation.equals("^")) {
+            return "xʸ";
+        }
+        return operation;
     }
 
     private static String format(double value) {
