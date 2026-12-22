@@ -103,6 +103,41 @@ class Matrix(val rows: Int, val cols: Int, val values: List<Double>) {
         return Matrix(n, n, result)
     }
 
+    fun transpose(): Matrix {
+        val result = ArrayList<Double>(rows * cols)
+        for (j in 0 until cols) {
+            for (i in 0 until rows) {
+                result.add(get(i, j))
+            }
+        }
+        return Matrix(cols, rows, result)
+    }
+
+    fun trace(): Double {
+        require(rows == cols) { "La traza requiere una matriz cuadrada" }
+        var result = 0.0
+        for (i in 0 until rows) {
+            result += get(i, i)
+        }
+        return result
+    }
+
+    fun eigenvalues2x2(): Pair<Double, Double> {
+        require(rows == 2 && cols == 2) { "Los autovalores 2x2 requieren una matriz 2x2" }
+        val a = get(0, 0)
+        val b = get(0, 1)
+        val c = get(1, 0)
+        val d = get(1, 1)
+        val matrixTrace = a + d
+        val determinant = a * d - b * c
+        val discriminant = matrixTrace * matrixTrace - 4.0 * determinant
+        if (discriminant < 0.0) {
+            throw IllegalArgumentException("Los autovalores son complejos")
+        }
+        val root = Math.sqrt(discriminant)
+        return (matrixTrace - root) / 2.0 to (matrixTrace + root) / 2.0
+    }
+
     override fun toString(): String {
         val builder = StringBuilder()
         for (i in 0 until rows) {

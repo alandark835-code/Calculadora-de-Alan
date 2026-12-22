@@ -1,8 +1,8 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 4.0 — fase 1
-Calculadora nativa en Kotlin, sin Gradle ni dependencias externas. La fase 1 añade personalización de interfaz y comportamiento.
+## Aplicación Android 4.0 — fase 2
+Calculadora nativa en Kotlin, sin Gradle ni dependencias externas. La fase 2 añade ecuaciones, regresión, matrices avanzadas y voz ampliada.
 
 ### Funciones
 - Operaciones básicas, decimales, porcentaje, borrado y limpieza.
@@ -34,6 +34,11 @@ Calculadora nativa en Kotlin, sin Gradle ni dependencias externas. La fase 1 añ
 - Gestos configurables para borrar, copiar o cambiar de modo.
 - Widget con color y opción de mostrar resultado personalizables.
 - Modo una mano y restauración de valores predeterminados.
+- Ecuaciones lineales, cuadráticas, sistemas 2x2 y raíces numéricas.
+- Regresión lineal e intervalos de confianza.
+- Matrices: transpuesta, traza y autovalores 2x2.
+- Voz ampliada con más números y operadores.
+- Traducciones ampliadas del menú en español e inglés.
 
 ### Requisitos
 - JDK 17

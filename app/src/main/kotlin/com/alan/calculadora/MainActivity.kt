@@ -387,8 +387,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun menuOptions(): Array<CharSequence> {
+        return arrayOf(
+            t("menu_expression"), t("menu_finance"), t("menu_statistics"), t("menu_permutations"),
+            t("menu_converter"), t("menu_fractions"), t("menu_bases"), t("menu_complex"),
+            t("menu_matrices"), t("menu_variables"), t("menu_calculus"), t("menu_graph"),
+            t("menu_voice"), t("menu_export"), t("menu_import"), t("menu_language"),
+            t("menu_themes"), t("menu_presentation"), t("menu_auto_theme"), t("menu_lock"),
+            t("menu_customize"), t("menu_equations"), t("menu_system"), t("menu_roots"),
+            t("menu_regression")
+        )
+    }
+
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor", "Fracciones", "Bases", "Complejos", "Matrices", "Variables", "Cálculo", "Gráfica", "Voz", "Exportar", "Importar", "Idioma", "Temas", "Presentación", "Tema automático", "Bloqueo", "Personalizar")
+        val options = menuOptions()
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -415,6 +427,10 @@ class MainActivity : Activity() {
                         18 -> this@MainActivity.toggleAutoTheme()
                         19 -> this@MainActivity.showLockSettingsDialog()
                         20 -> this@MainActivity.showCustomizationDialog()
+                        21 -> this@MainActivity.showEquationsDialog()
+                        22 -> this@MainActivity.showSystemDialog()
+                        23 -> this@MainActivity.showRootsDialog()
+                        24 -> this@MainActivity.showRegressionDialog()
                     }
                 }
             })
@@ -725,6 +741,234 @@ class MainActivity : Activity() {
             3 -> "none"
             else -> "clear"
         }
+    }
+
+    private fun showEquationsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val aInput = EditText(this)
+        aInput.hint = "a"
+        aInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(aInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val bInput = EditText(this)
+        bInput.hint = "b"
+        bInput.inputType = aInput.inputType
+        container.addView(bInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val cInput = EditText(this)
+        cInput.hint = "c"
+        cInput.inputType = aInput.inputType
+        container.addView(cInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Ecuación lineal", "Ecuación cuadrática")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Ecuaciones")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val a = aInput.text.toString().toDouble()
+                    val b = bInput.text.toString().toDouble()
+                    val c = cInput.text.toString().toDouble()
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> FinancialCalculator.format(EquationSolver.solveLinear(a, b, c))
+                        1 -> formatDoubleList(EquationSolver.solveQuadratic(a, b, c))
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los coeficientes", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showSystemDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+        val hints = listOf("a1", "b1", "c1", "a2", "b2", "c2")
+        val inputs = ArrayList<EditText>()
+        for (hint in hints) {
+            val input = EditText(this)
+            input.hint = hint
+            input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            inputs.add(input)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Sistema 2x2")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val a1 = inputs[0].text.toString().toDouble()
+                    val b1 = inputs[1].text.toString().toDouble()
+                    val c1 = inputs[2].text.toString().toDouble()
+                    val a2 = inputs[3].text.toString().toDouble()
+                    val b2 = inputs[4].text.toString().toDouble()
+                    val c2 = inputs[5].text.toString().toDouble()
+                    val solution = EquationSolver.solveSystem2(a1, b1, c1, a2, b2, c2)
+                    val result = "x = ${FinancialCalculator.format(solution.first)}, y = ${FinancialCalculator.format(solution.second)}"
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los coeficientes", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showRootsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val expressionInput = EditText(this)
+        expressionInput.hint = "Expresión, ej: x^2-4"
+        expressionInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(expressionInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val variableInput = EditText(this)
+        variableInput.hint = "Variable"
+        variableInput.setText("x")
+        variableInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(variableInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val fromInput = EditText(this)
+        fromInput.hint = "Desde"
+        fromInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(fromInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val toInput = EditText(this)
+        toInput.hint = "Hasta"
+        toInput.inputType = fromInput.inputType
+        container.addView(toInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Raíces numéricas")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val expression = expressionInput.text.toString().trim()
+                    val variable = variableInput.text.toString().trim()
+                    val from = fromInput.text.toString().toDouble()
+                    val to = toInput.text.toString().toDouble()
+                    val roots = EquationSolver.numericalRoots(
+                        expression,
+                        variable,
+                        from,
+                        to,
+                        1000,
+                        this@MainActivity.variables,
+                        this@MainActivity.userFunctions
+                    )
+                    val result = if (roots.isEmpty()) "Sin raíces en el rango" else formatDoubleList(roots)
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa la expresión y el rango", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showRegressionDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val xInput = EditText(this)
+        xInput.hint = "x separados por comas"
+        xInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(xInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val yInput = EditText(this)
+        yInput.hint = "y separados por comas"
+        yInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(yInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val valuesInput = EditText(this)
+        valuesInput.hint = "Valores para intervalo de confianza"
+        valuesInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(valuesInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Regresión lineal", "Intervalo de confianza")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Regresión")
+            .setView(container)
+            .setPositiveButton(t("calculate"), null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> {
+                            val xs = parseValues(xInput.text.toString())
+                            val ys = parseValues(yInput.text.toString())
+                            val regression = Regression.linear(xs, ys)
+                            "Pendiente: ${FinancialCalculator.format(regression.slope)}, Intercepto: ${FinancialCalculator.format(regression.intercept)}, R²: ${FinancialCalculator.format(regression.rSquared)}"
+                        }
+                        1 -> {
+                            val values = parseValues(valuesInput.text.toString())
+                            val interval = Regression.confidenceInterval(values)
+                            "[${FinancialCalculator.format(interval.first)}, ${FinancialCalculator.format(interval.second)}]"
+                        }
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun formatDoubleList(values: List<Double>): String {
+        if (values.isEmpty()) {
+            return "[]"
+        }
+        val builder = StringBuilder("[")
+        for (i in values.indices) {
+            if (i > 0) {
+                builder.append(", ")
+            }
+            builder.append(FinancialCalculator.format(values[i]))
+        }
+        builder.append("]")
+        return builder.toString()
     }
 
     private fun showCustomizationDialog() {
@@ -1502,7 +1746,7 @@ class MainActivity : Activity() {
         container.addView(secondInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val spinner = Spinner(this)
-        val options = arrayOf<CharSequence>("Suma", "Multiplicación", "Determinante", "Inversa")
+        val options = arrayOf<CharSequence>("Suma", "Multiplicación", "Determinante", "Inversa", "Transpuesta", "Traza", "Autovalores 2x2")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinner.adapter = adapter
@@ -1524,6 +1768,12 @@ class MainActivity : Activity() {
                         1 -> first.multiply(Matrix.parse(secondInput.text.toString())).toString()
                         2 -> FinancialCalculator.format(first.determinant())
                         3 -> first.inverse().toString()
+                        4 -> first.transpose().toString()
+                        5 -> FinancialCalculator.format(first.trace())
+                        6 -> {
+                            val eigenvalues = first.eigenvalues2x2()
+                            "[${FinancialCalculator.format(eigenvalues.first)}, ${FinancialCalculator.format(eigenvalues.second)}]"
+                        }
                         else -> throw IllegalArgumentException("Operación no válida")
                     }
                     Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()

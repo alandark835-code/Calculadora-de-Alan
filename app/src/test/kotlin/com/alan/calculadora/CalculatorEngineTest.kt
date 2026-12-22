@@ -61,6 +61,14 @@ fun main() {
     personalizationColors()
     personalizationColumns()
     personalizationInvalidColor()
+    equationLinearQuadratic()
+    equationSystem()
+    numericalRoots()
+    regressionLinear()
+    confidenceInterval()
+    matrixAdvanced()
+    voiceExpanded()
+    languageMenu()
     println("CalculatorEngineTest: OK")
 }
 
@@ -485,6 +493,55 @@ private fun personalizationInvalidColor() {
     if (!thrown) {
         throw AssertionError("El color inválido no fue detectado")
     }
+}
+
+private fun equationLinearQuadratic() {
+    assertClose(2.0, EquationSolver.solveLinear(2.0, 3.0, 7.0))
+    assertEquals("[1.0, 2.0]", EquationSolver.solveQuadratic(1.0, -3.0, 2.0).toString())
+}
+
+private fun equationSystem() {
+    assertEquals("(2.0, 1.0)", EquationSolver.solveSystem2(2.0, 1.0, 5.0, 1.0, -1.0, 1.0).toString())
+}
+
+private fun numericalRoots() {
+    val roots = EquationSolver.numericalRoots("x^2-4", "x", -5.0, 5.0, 1000, emptyMap(), emptyMap())
+    if (roots.size != 2) {
+        throw AssertionError("Se esperaban dos raíces")
+    }
+    assertClose(-2.0, roots[0])
+    assertClose(2.0, roots[1])
+}
+
+private fun regressionLinear() {
+    val result = Regression.linear(listOf(1.0, 2.0, 3.0), listOf(2.0, 4.0, 6.0))
+    assertClose(2.0, result.slope)
+    assertClose(0.0, result.intercept)
+    assertClose(1.0, result.rSquared)
+}
+
+private fun confidenceInterval() {
+    val interval = Regression.confidenceInterval(listOf(1.0, 2.0, 3.0, 4.0, 5.0))
+    if (interval.first >= 3.0 || interval.second <= 3.0) {
+        throw AssertionError("El intervalo de confianza no es válido")
+    }
+}
+
+private fun matrixAdvanced() {
+    assertEquals("1 3\n2 4", Matrix.parse("1,2;3,4").transpose().toString())
+    assertClose(5.0, Matrix.parse("1,2;3,4").trace())
+    assertEquals("(2.0, 3.0)", Matrix.parse("2,0;0,3").eigenvalues2x2().toString())
+}
+
+private fun voiceExpanded() {
+    assertEquals("30 + 5", VoiceParser.parse("treinta mas cinco"))
+    assertEquals("5 * 2", VoiceParser.parse("cinco veces dos"))
+    assertEquals("1.5", VoiceParser.parse("uno punto cinco"))
+}
+
+private fun languageMenu() {
+    assertEquals("Equations", LanguageManager.translate("en", "menu_equations"))
+    assertEquals("Regresión", LanguageManager.translate("es", "menu_regression"))
 }
 
 private fun assertClose(expected: Double, actual: Double) {
