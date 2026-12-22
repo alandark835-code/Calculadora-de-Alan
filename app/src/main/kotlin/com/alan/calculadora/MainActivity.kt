@@ -1,0 +1,289 @@
+package com.alan.calculadora
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.DialogInterface
+import android.content.SharedPreferences
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.GridLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.util.ArrayList
+
+class MainActivity : Activity() {
+    private lateinit var engine: CalculatorEngine
+    private lateinit var display: TextView
+    private lateinit var expressionView: TextView
+    private lateinit var grid: GridLayout
+    private lateinit var scientificButton: Button
+    private lateinit var preferences: SharedPreferences
+    private var darkMode = false
+    private var scientificMode = false
+    private val history = ArrayList<String>()
+    private var recordedCalculationCount = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        preferences = getSharedPreferences("calculadora", MODE_PRIVATE)
+        darkMode = preferences.getBoolean("dark_mode", false)
+        setTheme(if (darkMode) R.style.AppThemeDark else R.style.AppTheme)
+        super.onCreate(savedInstanceState)
+        engine = CalculatorEngine()
+        loadHistory()
+
+        val scrollView = ScrollView(this)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(dp(12), dp(12), dp(12), dp(12))
+        scrollView.addView(root)
+
+        val topBar = LinearLayout(this)
+        topBar.orientation = LinearLayout.HORIZONTAL
+        root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addTopButton(topBar, "Historial", ACTION_HISTORY)
+        scientificButton = addTopButton(topBar, if (scientificMode) "Básica" else "Científica", ACTION_SCIENTIFIC)
+        addTopButton(topBar, if (darkMode) "Claro" else "Oscuro", ACTION_THEME)
+        addTopButton(topBar, "Copiar", ACTION_COPY)
+
+        expressionView = TextView(this)
+        expressionView.textSize = 18f
+        expressionView.gravity = Gravity.END
+        expressionView.isSingleLine = true
+        expressionView.setPadding(dp(8), dp(8), dp(8), dp(8))
+        root.addView(expressionView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+
+        display = TextView(this)
+        display.textSize = 42f
+        display.gravity = Gravity.END or Gravity.BOTTOM
+        display.isSingleLine = true
+        display.setPadding(dp(8), dp(8), dp(8), dp(8))
+        root.addView(display, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(100)))
+
+        grid = GridLayout(this)
+        grid.columnCount = 4
+        root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        buildGrid()
+        updateDisplays()
+        setContentView(scrollView)
+    }
+
+    private fun addTopButton(bar: LinearLayout, label: String, action: Int): Button {
+        val button = Button(this)
+        button.text = label
+        button.textSize = 12f
+        button.setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                handleTopAction(action)
+            }
+        })
+        val params = LinearLayout.LayoutParams(0, dp(48), 1f)
+        params.setMargins(dp(2), dp(2), dp(2), dp(2))
+        bar.addView(button, params)
+        return button
+    }
+
+    private fun handleTopAction(action: Int) {
+        when (action) {
+            ACTION_HISTORY -> showHistory()
+            ACTION_SCIENTIFIC -> {
+                scientificMode = !scientificMode
+                scientificButton.text = if (scientificMode) "Básica" else "Científica"
+                buildGrid()
+            }
+            ACTION_THEME -> {
+                darkMode = !darkMode
+                preferences.edit().putBoolean("dark_mode", darkMode).apply()
+                recreate()
+            }
+            ACTION_COPY -> copyResult()
+        }
+    }
+
+    private fun buildGrid() {
+        grid.removeAllViews()
+        grid.rowCount = if (scientificMode) 7 else 5
+        if (scientificMode) {
+            addButton(grid, 0, 0, 1, "C")
+            addButton(grid, 0, 1, 1, "⌫")
+            addButton(grid, 0, 2, 1, "%")
+            addButton(grid, 0, 3, 1, "÷")
+            addButton(grid, 1, 0, 1, "√")
+            addButton(grid, 1, 1, 1, "x²")
+            addButton(grid, 1, 2, 1, "xʸ")
+            addButton(grid, 1, 3, 1, "π")
+            addButton(grid, 2, 0, 1, "sin")
+            addButton(grid, 2, 1, 1, "cos")
+            addButton(grid, 2, 2, 1, "tan")
+            addButton(grid, 2, 3, 1, "log")
+            addButton(grid, 3, 0, 1, "7")
+            addButton(grid, 3, 1, 1, "8")
+            addButton(grid, 3, 2, 1, "9")
+            addButton(grid, 3, 3, 1, "×")
+            addButton(grid, 4, 0, 1, "4")
+            addButton(grid, 4, 1, 1, "5")
+            addButton(grid, 4, 2, 1, "6")
+            addButton(grid, 4, 3, 1, "−")
+            addButton(grid, 5, 0, 1, "1")
+            addButton(grid, 5, 1, 1, "2")
+            addButton(grid, 5, 2, 1, "3")
+            addButton(grid, 5, 3, 1, "+")
+            addButton(grid, 6, 0, 2, "0")
+            addButton(grid, 6, 2, 1, ".")
+            addButton(grid, 6, 3, 1, "=")
+        } else {
+            addButton(grid, 0, 0, 1, "C")
+            addButton(grid, 0, 1, 1, "⌫")
+            addButton(grid, 0, 2, 1, "%")
+            addButton(grid, 0, 3, 1, "÷")
+            addButton(grid, 1, 0, 1, "7")
+            addButton(grid, 1, 1, 1, "8")
+            addButton(grid, 1, 2, 1, "9")
+            addButton(grid, 1, 3, 1, "×")
+            addButton(grid, 2, 0, 1, "4")
+            addButton(grid, 2, 1, 1, "5")
+            addButton(grid, 2, 2, 1, "6")
+            addButton(grid, 2, 3, 1, "−")
+            addButton(grid, 3, 0, 1, "1")
+            addButton(grid, 3, 1, 1, "2")
+            addButton(grid, 3, 2, 1, "3")
+            addButton(grid, 3, 3, 1, "+")
+            addButton(grid, 4, 0, 2, "0")
+            addButton(grid, 4, 2, 1, ".")
+            addButton(grid, 4, 3, 1, "=")
+        }
+    }
+
+    private fun addButton(grid: GridLayout, row: Int, column: Int, span: Int, label: String) {
+        val button = Button(this)
+        button.text = label
+        button.textSize = 24f
+        button.setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                handleClick((view as Button).text.toString())
+            }
+        })
+
+        val params = GridLayout.LayoutParams()
+        params.rowSpec = GridLayout.spec(row)
+        params.columnSpec = GridLayout.spec(column, span, 1f)
+        params.width = 0
+        params.height = dp(64)
+        params.setMargins(dp(4), dp(4), dp(4), dp(4))
+        grid.addView(button, params)
+    }
+
+    private fun handleClick(label: String) {
+        when (label) {
+            "C" -> engine.clear()
+            "⌫" -> engine.backspace()
+            "%" -> engine.percent()
+            "÷" -> engine.setOperation("/")
+            "×" -> engine.setOperation("*")
+            "−" -> engine.setOperation("-")
+            "+" -> engine.setOperation("+")
+            "=" -> engine.pressEquals()
+            "." -> engine.inputDot()
+            "√" -> engine.applyUnary("sqrt")
+            "x²" -> engine.applyUnary("square")
+            "xʸ" -> engine.setOperation("^")
+            "π" -> engine.inputConstant(Math.PI)
+            "sin" -> engine.applyUnary("sin")
+            "cos" -> engine.applyUnary("cos")
+            "tan" -> engine.applyUnary("tan")
+            "log" -> engine.applyUnary("log")
+            else -> {
+                if (label.length == 1 && label[0].isDigit()) {
+                    engine.inputDigit(label[0])
+                }
+            }
+        }
+        updateDisplays()
+        if (engine.calculationCount > recordedCalculationCount) {
+            recordedCalculationCount = engine.calculationCount
+            addHistory(engine.lastExpression + " = " + engine.lastResult)
+        }
+    }
+
+    private fun updateDisplays() {
+        display.text = engine.display
+        val currentExpression = engine.expression
+        expressionView.text = if (currentExpression.isEmpty()) " " else currentExpression
+    }
+
+    private fun showHistory() {
+        val message = if (history.isEmpty()) {
+            "Sin cálculos guardados."
+        } else {
+            val builder = StringBuilder()
+            for (i in history.indices) {
+                if (i > 0) {
+                    builder.append('\n')
+                }
+                builder.append(history[i])
+            }
+            builder.toString()
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Historial")
+            .setMessage(message)
+            .setPositiveButton("Cerrar", null)
+            .setNeutralButton("Borrar", object : DialogInterface.OnClickListener {
+                override fun onClick(dialog: DialogInterface?, which: Int) {
+                    history.clear()
+                    saveHistory()
+                }
+            })
+            .show()
+    }
+
+    private fun copyResult() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Resultado", display.text))
+        Toast.makeText(this, "Resultado copiado", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun addHistory(entry: String) {
+        history.add(0, entry)
+        if (history.size > 50) {
+            history.removeAt(history.size - 1)
+        }
+        saveHistory()
+    }
+
+    private fun saveHistory() {
+        val builder = StringBuilder()
+        for (entry in history) {
+            if (builder.length > 0) {
+                builder.append('\n')
+            }
+            builder.append(entry)
+        }
+        preferences.edit().putString("history", builder.toString()).apply()
+    }
+
+    private fun loadHistory() {
+        val saved = preferences.getString("history", "")
+        if (!saved.isNullOrEmpty()) {
+            history.addAll(saved.split("\n"))
+        }
+    }
+
+    private fun dp(value: Int): Int {
+        return Math.round(value * resources.displayMetrics.density).toInt()
+    }
+
+    companion object {
+        private const val ACTION_HISTORY = 0
+        private const val ACTION_SCIENTIFIC = 1
+        private const val ACTION_THEME = 2
+        private const val ACTION_COPY = 3
+    }
+}

@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${ANDROID_HOME:?Define ANDROID_HOME}"
 : "${JAVA_HOME:?Define JAVA_HOME}"
-export PATH="$JAVA_HOME/bin:$PATH"
+: "${KOTLIN_HOME:?Define KOTLIN_HOME}"
+export PATH="$JAVA_HOME/bin:$KOTLIN_HOME/bin:$PATH"
 
 BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
 PLATFORM="$ANDROID_HOME/platforms/android-34/android.jar"
@@ -15,12 +16,15 @@ APK_DIR="$ROOT/app/build/outputs/apk/debug"
 APK="$APK_DIR/Calculadora-de-Alan.apk"
 
 rm -rf "$OUT"
-mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$TEST_CLASSES" "$APK_DIR" "$ROOT/dist"
+mkdir -p "$OUT/gen" "$OUT/java-classes" "$OUT/kotlin-classes" "$OUT/dex" "$TEST_CLASSES" "$APK_DIR" "$ROOT/dist"
 
-javac -d "$TEST_CLASSES" \
-    "$ROOT/app/src/main/java/com/alan/calculadora/CalculatorEngine.java" \
-    "$ROOT/app/src/test/java/com/alan/calculadora/CalculatorEngineTest.java"
-java -cp "$TEST_CLASSES" com.alan.calculadora.CalculatorEngineTest
+kotlinc \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorEngine.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/ExpressionParser.kt" \
+    "$ROOT/app/src/test/kotlin/com/alan/calculadora/CalculatorEngineTest.kt" \
+    -include-runtime \
+    -d "$OUT/tests.jar"
+java -cp "$OUT/tests.jar" com.alan.calculadora.CalculatorEngineTestKt
 
 "$BUILD_TOOLS/aapt2" compile --dir "$ROOT/app/src/main/res" -o "$OUT/resources.zip"
 "$BUILD_TOOLS/aapt2" link \
@@ -30,18 +34,26 @@ java -cp "$TEST_CLASSES" com.alan.calculadora.CalculatorEngineTest
     --java "$OUT/gen" \
     --min-sdk-version 23 \
     --target-sdk-version 34 \
-    --version-code 2 \
-    --version-name "2.0" \
+    --version-code 3 \
+    --version-name "3.0-phase1" \
     "$OUT/resources.zip"
 
-find "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
-echo "$ROOT/app/src/main/java/com/alan/calculadora/MainActivity.java" >> "$OUT/sources.txt"
-echo "$ROOT/app/src/main/java/com/alan/calculadora/CalculatorEngine.java" >> "$OUT/sources.txt"
+find "$OUT/gen" -name '*.java' > "$OUT/java-sources.txt"
 javac -source 8 -target 8 -bootclasspath "$PLATFORM" -classpath "$PLATFORM" \
-    -d "$OUT/classes" @"$OUT/sources.txt"
+    -d "$OUT/java-classes" @"$OUT/java-sources.txt"
 
+kotlinc \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorEngine.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/ExpressionParser.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/MainActivity.kt" \
+    -classpath "$PLATFORM:$OUT/java-classes" \
+    -jvm-target 1.8 \
+    -d "$OUT/kotlin-classes"
+
+jar cf "$OUT/app.jar" -C "$OUT/java-classes" . -C "$OUT/kotlin-classes" .
 "$BUILD_TOOLS/d8" --lib "$PLATFORM" --min-api 23 --output "$OUT/dex" \
-    $(find "$OUT/classes" -name '*.class')
+    "$OUT/app.jar" \
+    "$KOTLIN_HOME/lib/kotlin-stdlib.jar"
 (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
 "$BUILD_TOOLS/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 

@@ -1,20 +1,24 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android v2.0
-Calculadora nativa en Java, sin Gradle ni dependencias externas.
+## Aplicación Android 3.0 — fase 1
+Proyecto migrado a Kotlin. La fase 1 añade un motor de expresiones con precedencia de operaciones, paréntesis, potencias, funciones científicas y constantes.
 
-### Funciones
+### Funciones disponibles
 - Suma, resta, multiplicación, división y decimales.
 - Porcentaje, borrado y limpieza.
 - Modo científico: raíz cuadrada, cuadrado, potencia, π, seno, coseno, tangente y logaritmo.
+- Expresiones como `2 + 3 * 4`, `(2 + 3) * 4` y `sqrt(9) + sin(30)`.
 - Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Tema claro u oscuro.
 - Expresión visible mientras se escribe.
 - Copiado del resultado al portapapeles.
 
+Las demás funciones anunciadas para la 3.0 se agregarán en fases posteriores.
+
 ### Requisitos
 - JDK 17
+- Kotlin Compiler 1.9.24
 - Android SDK Platform 34
 - Android Build Tools 34.0.0
 
@@ -22,6 +26,7 @@ Calculadora nativa en Java, sin Gradle ni dependencias externas.
 ```bash
 export ANDROID_HOME=/ruta/al/android-sdk
 export JAVA_HOME=/ruta/al/jdk
+export KOTLIN_HOME=/ruta/al/kotlin-compiler
 ./build.sh
 ```
 
