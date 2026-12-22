@@ -2,9 +2,13 @@ package com.alan.calculadora
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
+import android.hardware.biometrics.BiometricPrompt
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -12,7 +16,9 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
@@ -33,8 +39,10 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.ArrayList
 import java.util.Calendar
+import java.util.concurrent.Executor
 
 class MainActivity : Activity() {
     private lateinit var engine: CalculatorEngine
@@ -64,6 +72,11 @@ class MainActivity : Activity() {
     private var widgetShowResult = true
     private var oneHandedMode = false
     private var toneGenerator: ToneGenerator? = null
+    private var biometricEnabled = false
+    private var pendingCsvBackup: String? = null
+    private var pendingImageBytes: ByteArray? = null
+    private var lastGraphExpression = "x^2"
+    private var lastGraphVariable = "x"
     private var scientificMode = false
     private val history = ArrayList<String>()
     private val variables = HashMap<String, Double>()
@@ -79,6 +92,7 @@ class MainActivity : Activity() {
         autoTheme = preferences.getBoolean("auto_theme", false)
         lockEnabled = preferences.getBoolean("lock_enabled", false)
         lockPin = preferences.getString("lock_pin", "") ?: ""
+        biometricEnabled = preferences.getBoolean("biometric_enabled", false)
         accentColor = Personalization.parseHexColor(preferences.getString("accent_color", "#00696D") ?: "#00696D")
         backgroundMode = preferences.getInt("background_mode", 0)
         backgroundColor = Personalization.parseHexColor(preferences.getString("background_color", "#FFFFFF") ?: "#FFFFFF")
@@ -167,7 +181,11 @@ class MainActivity : Activity() {
         setContentView(scrollView)
         CalculatorWidgetProvider.updateWidget(this)
         if (lockEnabled) {
-            showLockDialog()
+            if (biometricEnabled && Build.VERSION.SDK_INT >= 30) {
+                showBiometricPrompt()
+            } else {
+                showLockDialog()
+            }
         }
     }
 
@@ -395,7 +413,7 @@ class MainActivity : Activity() {
             t("menu_voice"), t("menu_export"), t("menu_import"), t("menu_language"),
             t("menu_themes"), t("menu_presentation"), t("menu_auto_theme"), t("menu_lock"),
             t("menu_customize"), t("menu_equations"), t("menu_system"), t("menu_roots"),
-            t("menu_regression")
+            t("menu_regression"), t("menu_export_csv"), t("menu_import_csv"), t("menu_export_graph")
         )
     }
 
@@ -431,6 +449,9 @@ class MainActivity : Activity() {
                         22 -> this@MainActivity.showSystemDialog()
                         23 -> this@MainActivity.showRootsDialog()
                         24 -> this@MainActivity.showRegressionDialog()
+                        25 -> this@MainActivity.exportCsvBackup()
+                        26 -> this@MainActivity.importCsvBackup()
+                        27 -> this@MainActivity.exportGraphImage()
                     }
                 }
             })
@@ -1101,18 +1122,27 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
                 override fun onClick(view: View) {
                     lockEnabled = false
-                    preferences.edit().putBoolean("lock_enabled", false).apply()
+                    biometricEnabled = false
+                    preferences.edit().putBoolean("lock_enabled", false).putBoolean("biometric_enabled", false).apply()
                     dialog.dismiss()
                 }
             })
         } else {
+            val container = LinearLayout(this)
+            container.orientation = LinearLayout.VERTICAL
+            container.setPadding(dp(16), dp(8), dp(16), dp(8))
             val input = EditText(this)
             input.hint = "PIN de al menos 4 dígitos"
             input.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             input.isSingleLine = true
+            container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val biometricCheck = CheckBox(this)
+            biometricCheck.text = "Usar biometría (si está disponible)"
+            biometricCheck.isChecked = biometricEnabled
+            container.addView(biometricCheck, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val dialog = AlertDialog.Builder(this)
                 .setTitle("Activar bloqueo")
-                .setView(input)
+                .setView(container)
                 .setPositiveButton("Guardar", null)
                 .setNegativeButton(t("cancel"), null)
                 .create()
@@ -1126,7 +1156,12 @@ class MainActivity : Activity() {
                     }
                     lockEnabled = true
                     lockPin = pin
-                    preferences.edit().putBoolean("lock_enabled", true).putString("lock_pin", pin).apply()
+                    biometricEnabled = biometricCheck.isChecked
+                    preferences.edit()
+                        .putBoolean("lock_enabled", true)
+                        .putString("lock_pin", pin)
+                        .putBoolean("biometric_enabled", biometricEnabled)
+                        .apply()
                     dialog.dismiss()
                 }
             })
@@ -1248,22 +1283,144 @@ class MainActivity : Activity() {
     }
 
     private fun exportBackup() {
-        val json = JSONObject()
-        json.put("theme_mode", themeMode)
-        val array = JSONArray()
-        for (entry in history) {
-            array.put(entry)
+        val input = EditText(this)
+        input.hint = "Contraseña para cifrar"
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.isSingleLine = true
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Cifrar copia de seguridad")
+            .setView(input)
+            .setPositiveButton("Continuar", null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                val password = input.text.toString()
+                if (password.isEmpty()) {
+                    input.error = "Contraseña requerida"
+                    return
+                }
+                val json = JSONObject()
+                json.put("theme_mode", themeMode)
+                val array = JSONArray()
+                for (entry in history) {
+                    array.put(entry)
+                }
+                json.put("history", array)
+                val encrypted = BackupCrypto.encrypt(json.toString(), password)
+                startExport(encrypted, "text/plain", EXPORT_REQUEST_CODE)
+                dialog.dismiss()
+            }
+        })
+    }
+
+    private fun startExport(content: String, mimeType: String, requestCode: Int) {
+        if (requestCode == EXPORT_CSV_REQUEST_CODE) {
+            pendingCsvBackup = content
+        } else {
+            pendingBackupJson = content
         }
-        json.put("history", array)
-        pendingBackupJson = json.toString()
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-        intent.setType("text/plain")
-        intent.putExtra(Intent.EXTRA_TITLE, "calculadora-backup.json")
+        intent.setType(mimeType)
+        intent.putExtra(Intent.EXTRA_TITLE, if (requestCode == EXPORT_CSV_REQUEST_CODE) "calculadora-backup.csv" else "calculadora-backup.json")
         try {
-            startActivityForResult(intent, EXPORT_REQUEST_CODE)
+            startActivityForResult(intent, requestCode)
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "No se puede exportar", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun exportCsvBackup() {
+        val content = CsvBackup.toCsv(history)
+        startExport(content, "text/csv", EXPORT_CSV_REQUEST_CODE)
+    }
+
+    private fun importCsvBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        intent.setType("text/csv")
+        intent.addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            startActivityForResult(intent, IMPORT_CSV_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No se puede importar CSV", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun exportGraphImage() {
+        val bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val graphView = FunctionGraphView(this)
+        graphView.setExpression(lastGraphExpression, lastGraphVariable, variables, userFunctions)
+        graphView.layout(0, 0, 600, 400)
+        graphView.draw(canvas)
+        val stream = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        pendingImageBytes = stream.toByteArray()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        intent.setType("image/png")
+        intent.putExtra(Intent.EXTRA_TITLE, "grafica.png")
+        try {
+            startActivityForResult(intent, EXPORT_IMAGE_REQUEST_CODE)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No se puede exportar la gráfica", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showBiometricPrompt() {
+        val executor = object : Executor {
+            override fun execute(command: Runnable) {
+                runOnUiThread(command)
+            }
+        }
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
+                showLockDialog()
+            }
+
+            override fun onAuthenticationFailed() {
+                Toast.makeText(this@MainActivity, "Huella no reconocida", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val prompt = BiometricPrompt.Builder(this)
+            .setTitle("Desbloquear calculadora")
+            .setNegativeButton("Cancelar", executor, object : DialogInterface.OnClickListener {
+                override fun onClick(dialog: DialogInterface?, which: Int) {
+                    showLockDialog()
+                }
+            })
+            .setDeviceCredentialAllowed(true)
+            .build()
+        prompt.authenticate(CancellationSignal(), executor, callback)
+    }
+
+    private fun showDecryptPasswordDialog(encrypted: String) {
+        val input = EditText(this)
+        input.hint = "Contraseña para descifrar"
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.isSingleLine = true
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Descifrar copia de seguridad")
+            .setView(input)
+            .setPositiveButton("Descifrar", null)
+            .setNegativeButton(t("cancel"), null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val json = BackupCrypto.decrypt(encrypted, input.text.toString())
+                    importBackupJson(json)
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Contraseña incorrecta", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
     }
 
     private fun importBackup() {
@@ -1313,23 +1470,39 @@ class MainActivity : Activity() {
             }
             EXPORT_REQUEST_CODE -> {
                 val uri = data?.data
-                val json = pendingBackupJson
-                if (uri != null && json != null) {
+                val content = pendingBackupJson
+                if (uri != null && content != null) {
+                    writeContent(uri, content)
+                }
+                pendingBackupJson = null
+            }
+            EXPORT_CSV_REQUEST_CODE -> {
+                val uri = data?.data
+                val content = pendingCsvBackup
+                if (uri != null && content != null) {
+                    writeContent(uri, content)
+                }
+                pendingCsvBackup = null
+            }
+            EXPORT_IMAGE_REQUEST_CODE -> {
+                val uri = data?.data
+                val bytes = pendingImageBytes
+                if (uri != null && bytes != null) {
                     try {
                         val output = contentResolver.openOutputStream(uri)
                         if (output != null) {
                             try {
-                                output.write(json.toByteArray(Charsets.UTF_8))
+                                output.write(bytes)
                             } finally {
                                 output.close()
                             }
                         }
-                        Toast.makeText(this, "Copia exportada", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "Gráfica exportada", Toast.LENGTH_SHORT).show()
                     } catch (_: Exception) {
-                        Toast.makeText(this, "No se pudo exportar", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "No se pudo exportar la gráfica", Toast.LENGTH_SHORT).show()
                     }
                 }
-                pendingBackupJson = null
+                pendingImageBytes = null
             }
             IMPORT_REQUEST_CODE -> {
                 val uri = data?.data
@@ -1337,19 +1510,56 @@ class MainActivity : Activity() {
                     try {
                         val input = contentResolver.openInputStream(uri)
                         if (input != null) {
-                            val json = try {
+                            val encrypted = try {
                                 input.bufferedReader(Charsets.UTF_8).readText()
                             } finally {
                                 input.close()
                             }
-                            Toast.makeText(this, "Copia importada", Toast.LENGTH_SHORT).show()
-                            importBackupJson(json)
+                            showDecryptPasswordDialog(encrypted)
                         }
                     } catch (_: Exception) {
                         Toast.makeText(this, "No se pudo importar", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
+            IMPORT_CSV_REQUEST_CODE -> {
+                val uri = data?.data
+                if (uri != null) {
+                    try {
+                        val input = contentResolver.openInputStream(uri)
+                        if (input != null) {
+                            val csv = try {
+                                input.bufferedReader(Charsets.UTF_8).readText()
+                            } finally {
+                                input.close()
+                            }
+                            history.clear()
+                            history.addAll(CsvBackup.fromCsv(csv))
+                            saveHistory()
+                            Toast.makeText(this, "Copia CSV importada", Toast.LENGTH_SHORT).show()
+                            recreate()
+                        }
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "No se pudo importar CSV", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun writeContent(uri: Uri, content: String) {
+        try {
+            val output = contentResolver.openOutputStream(uri)
+            if (output != null) {
+                try {
+                    output.write(content.toByteArray(Charsets.UTF_8))
+                } finally {
+                    output.close()
+                }
+            }
+            Toast.makeText(this, "Copia exportada", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "No se pudo exportar", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1561,9 +1771,11 @@ class MainActivity : Activity() {
         drawButton.setOnClickListener(object : View.OnClickListener {
             override fun onClick(view: View) {
                 try {
+                    lastGraphExpression = expressionInput.text.toString().trim()
+                    lastGraphVariable = variableInput.text.toString().trim()
                     graphView.setExpression(
-                        expressionInput.text.toString().trim(),
-                        variableInput.text.toString().trim(),
+                        lastGraphExpression,
+                        lastGraphVariable,
                         this@MainActivity.variables,
                         this@MainActivity.userFunctions
                     )
@@ -1574,7 +1786,9 @@ class MainActivity : Activity() {
         })
         container.addView(drawButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        graphView.setExpression("x^2", "x", variables, userFunctions)
+        lastGraphExpression = "x^2"
+        lastGraphVariable = "x"
+        graphView.setExpression(lastGraphExpression, lastGraphVariable, variables, userFunctions)
         AlertDialog.Builder(this)
             .setTitle("Gráfica")
             .setView(container)
@@ -1865,5 +2079,8 @@ class MainActivity : Activity() {
         private const val VOICE_REQUEST_CODE = 100
         private const val EXPORT_REQUEST_CODE = 101
         private const val IMPORT_REQUEST_CODE = 102
+        private const val EXPORT_IMAGE_REQUEST_CODE = 103
+        private const val EXPORT_CSV_REQUEST_CODE = 104
+        private const val IMPORT_CSV_REQUEST_CODE = 105
     }
 }

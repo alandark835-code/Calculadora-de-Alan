@@ -69,6 +69,8 @@ fun main() {
     matrixAdvanced()
     voiceExpanded()
     languageMenu()
+    backupCrypto()
+    csvBackup()
     println("CalculatorEngineTest: OK")
 }
 
@@ -542,6 +544,28 @@ private fun voiceExpanded() {
 private fun languageMenu() {
     assertEquals("Equations", LanguageManager.translate("en", "menu_equations"))
     assertEquals("Regresión", LanguageManager.translate("es", "menu_regression"))
+}
+
+private fun backupCrypto() {
+    val encrypted = BackupCrypto.encrypt("hola", "secreto")
+    assertEquals("hola", BackupCrypto.decrypt(encrypted, "secreto"))
+    var thrown = false
+    try {
+        BackupCrypto.decrypt(encrypted, "incorrecta")
+    } catch (_: Exception) {
+        thrown = true
+    }
+    if (!thrown) {
+        throw AssertionError("La contraseña incorrecta no fue detectada")
+    }
+}
+
+private fun csvBackup() {
+    val history = listOf("2 + 3 = 5", "1,2 = 3")
+    val csv = CsvBackup.toCsv(history)
+    if (CsvBackup.fromCsv(csv) != history) {
+        throw AssertionError("El CSV no mantiene el historial")
+    }
 }
 
 private fun assertClose(expected: Double, actual: Double) {

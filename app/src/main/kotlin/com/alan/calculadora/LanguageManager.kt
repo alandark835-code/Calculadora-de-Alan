@@ -42,6 +42,9 @@ object LanguageManager {
             "menu_system" -> "2x2 system"
             "menu_roots" -> "Numerical roots"
             "menu_regression" -> "Regression"
+            "menu_export_csv" -> "Export CSV"
+            "menu_import_csv" -> "Import CSV"
+            "menu_export_graph" -> "Export graph"
             else -> key
         }
     }
@@ -83,6 +86,9 @@ object LanguageManager {
             "menu_system" -> "Sistema 2x2"
             "menu_roots" -> "Raíces numéricas"
             "menu_regression" -> "Regresión"
+            "menu_export_csv" -> "Exportar CSV"
+            "menu_import_csv" -> "Importar CSV"
+            "menu_export_graph" -> "Exportar gráfica"
             else -> key
         }
     }
