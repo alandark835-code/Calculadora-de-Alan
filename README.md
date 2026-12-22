@@ -1,8 +1,8 @@
 # Calculadora-de-Alan
 Una calculadora para Alan.
 
-## Aplicación Android 3.0 — fase 2
-Proyecto en Kotlin. La fase 2 integra la entrada de expresiones completas en la interfaz y añade cálculos financieros.
+## Aplicación Android 3.0 — fase 3
+Proyecto en Kotlin. La fase 3 añade estadística, permutaciones, combinaciones y conversor de unidades.
 
 ### Funciones disponibles
 - Suma, resta, multiplicación, división y decimales.
@@ -11,6 +11,9 @@ Proyecto en Kotlin. La fase 2 integra la entrada de expresiones completas en la 
 - Expresiones como `2 + 3 * 4`, `(2 + 3) * 4` y `sqrt(9) + sin(30)`.
 - Entrada de expresiones completas desde el menú Más.
 - Cálculos financieros: interés compuesto, cuotas de préstamo, IVA y propina.
+- Estadística: media, mediana, moda y desviación estándar.
+- Permutaciones y combinaciones.
+- Conversor de longitud, masa y temperatura.
 - Historial de los últimos 50 cálculos guardado en el dispositivo.
 - Tema claro u oscuro.
 - Expresión visible mientras se escribe.

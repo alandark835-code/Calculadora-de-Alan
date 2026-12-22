@@ -22,6 +22,8 @@ kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorEngine.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/ExpressionParser.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/FinancialCalculator.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/StatisticsCalculator.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/UnitConverter.kt" \
     "$ROOT/app/src/test/kotlin/com/alan/calculadora/CalculatorEngineTest.kt" \
     -include-runtime \
     -d "$OUT/tests.jar"
@@ -35,8 +37,8 @@ java -cp "$OUT/tests.jar" com.alan.calculadora.CalculatorEngineTestKt
     --java "$OUT/gen" \
     --min-sdk-version 23 \
     --target-sdk-version 34 \
-    --version-code 4 \
-    --version-name "3.0-phase2" \
+    --version-code 5 \
+    --version-name "3.0-phase3" \
     "$OUT/resources.zip"
 
 find "$OUT/gen" -name '*.java' > "$OUT/java-sources.txt"
@@ -47,6 +49,8 @@ kotlinc \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/CalculatorEngine.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/ExpressionParser.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/FinancialCalculator.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/StatisticsCalculator.kt" \
+    "$ROOT/app/src/main/kotlin/com/alan/calculadora/UnitConverter.kt" \
     "$ROOT/app/src/main/kotlin/com/alan/calculadora/MainActivity.kt" \
     -classpath "$PLATFORM:$OUT/java-classes" \
     -jvm-target 1.8 \

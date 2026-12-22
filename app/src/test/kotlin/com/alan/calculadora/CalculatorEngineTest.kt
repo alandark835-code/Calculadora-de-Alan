@@ -28,6 +28,14 @@ fun main() {
     financialLoanPayment()
     financialVatAndTip()
     financialInvalidInput()
+    statisticsMeanMedian()
+    statisticsMode()
+    statisticsStandardDeviation()
+    permutations()
+    combinations()
+    converterLength()
+    converterMass()
+    converterTemperature()
     println("CalculatorEngineTest: OK")
 }
 
@@ -251,6 +259,47 @@ private fun financialInvalidInput() {
     if (!thrown) {
         throw AssertionError("La validacion no funciono")
     }
+}
+
+private fun statisticsMeanMedian() {
+    val values = listOf(1.0, 2.0, 3.0, 4.0)
+    assertClose(2.5, StatisticsCalculator.mean(values))
+    assertClose(2.5, StatisticsCalculator.median(values))
+}
+
+private fun statisticsMode() {
+    assertEquals("[2.0]", StatisticsCalculator.mode(listOf(1.0, 2.0, 2.0, 3.0)).toString())
+    assertEquals("[]", StatisticsCalculator.mode(listOf(1.0, 2.0, 3.0)).toString())
+}
+
+private fun statisticsStandardDeviation() {
+    val values = listOf(2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0)
+    assertClose(2.0, StatisticsCalculator.standardDeviation(values, false))
+    assertClose(2.138089935299395, StatisticsCalculator.standardDeviation(values, true))
+}
+
+private fun permutations() {
+    assertEquals("20", StatisticsCalculator.permutations(5, 2).toString())
+}
+
+private fun combinations() {
+    assertEquals("10", StatisticsCalculator.combinations(5, 2).toString())
+}
+
+private fun converterLength() {
+    assertClose(1000.0, UnitConverter.convertLength(1.0, "km", "m"))
+    assertClose(1.609344, UnitConverter.convertLength(1.0, "mi", "km"))
+}
+
+private fun converterMass() {
+    assertClose(0.45359237, UnitConverter.convertMass(1.0, "lb", "kg"))
+    assertClose(1.0, UnitConverter.convertMass(1000.0, "g", "kg"))
+}
+
+private fun converterTemperature() {
+    assertClose(32.0, UnitConverter.convertTemperature(0.0, "C", "F"))
+    assertClose(0.0, UnitConverter.convertTemperature(32.0, "F", "C"))
+    assertClose(273.15, UnitConverter.convertTemperature(0.0, "C", "K"))
 }
 
 private fun assertClose(expected: Double, actual: Double) {

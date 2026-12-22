@@ -12,6 +12,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -280,7 +281,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas")
+        val options = arrayOf<CharSequence>("Expresión completa", "Finanzas", "Estadística", "Permutaciones", "Conversor")
         AlertDialog.Builder(this)
             .setTitle("Más")
             .setItems(options, object : DialogInterface.OnClickListener {
@@ -288,6 +289,9 @@ class MainActivity : Activity() {
                     when (which) {
                         0 -> this@MainActivity.showExpressionDialog()
                         1 -> this@MainActivity.showFinancialDialog()
+                        2 -> this@MainActivity.showStatisticsDialog()
+                        3 -> this@MainActivity.showCombinatoricsDialog()
+                        4 -> this@MainActivity.showConverterDialog()
                     }
                 }
             })
@@ -374,6 +378,207 @@ class MainActivity : Activity() {
                 }
             }
         })
+    }
+
+    private fun showStatisticsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val valuesInput = EditText(this)
+        valuesInput.hint = "Valores separados por comas"
+        valuesInput.inputType = InputType.TYPE_CLASS_TEXT
+        container.addView(valuesInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Media", "Mediana", "Moda", "Desviación poblacional", "Desviación muestral")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Estadística")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val values = parseValues(valuesInput.text.toString())
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> FinancialCalculator.format(StatisticsCalculator.mean(values))
+                        1 -> FinancialCalculator.format(StatisticsCalculator.median(values))
+                        2 -> formatMode(StatisticsCalculator.mode(values))
+                        3 -> FinancialCalculator.format(StatisticsCalculator.standardDeviation(values, false))
+                        4 -> FinancialCalculator.format(StatisticsCalculator.standardDeviation(values, true))
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showCombinatoricsDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val nInput = EditText(this)
+        nInput.hint = "n"
+        nInput.inputType = InputType.TYPE_CLASS_NUMBER
+        container.addView(nInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val rInput = EditText(this)
+        rInput.hint = "r"
+        rInput.inputType = InputType.TYPE_CLASS_NUMBER
+        container.addView(rInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val spinner = Spinner(this)
+        val options = arrayOf<CharSequence>("Permutaciones", "Combinaciones")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, options)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        container.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Permutaciones y combinaciones")
+            .setView(container)
+            .setPositiveButton("Calcular", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val n = nInput.text.toString().toInt()
+                    val r = rInput.text.toString().toInt()
+                    val result = when (spinner.selectedItemPosition) {
+                        0 -> StatisticsCalculator.permutations(n, r).toString()
+                        1 -> StatisticsCalculator.combinations(n, r).toString()
+                        else -> throw IllegalArgumentException("Operación no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: $result", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun showConverterDialog() {
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(dp(16), dp(8), dp(16), dp(8))
+
+        val categorySpinner = Spinner(this)
+        val categories = arrayOf<CharSequence>("Longitud", "Masa", "Temperatura")
+        val categoryAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, categories)
+        categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        categorySpinner.adapter = categoryAdapter
+        container.addView(categorySpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val fromSpinner = Spinner(this)
+        container.addView(fromSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val toSpinner = Spinner(this)
+        container.addView(toSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val valueInput = EditText(this)
+        valueInput.hint = "Valor"
+        valueInput.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        container.addView(valueInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                this@MainActivity.updateUnitSpinners(position, fromSpinner, toSpinner)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {
+            }
+        }
+        updateUnitSpinners(0, fromSpinner, toSpinner)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Conversor de unidades")
+            .setView(container)
+            .setPositiveButton("Convertir", null)
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(object : View.OnClickListener {
+            override fun onClick(view: View) {
+                try {
+                    val value = valueInput.text.toString().toDouble()
+                    val from = fromSpinner.selectedItem.toString()
+                    val to = toSpinner.selectedItem.toString()
+                    val result = when (categorySpinner.selectedItemPosition) {
+                        0 -> UnitConverter.convertLength(value, from, to)
+                        1 -> UnitConverter.convertMass(value, from, to)
+                        2 -> UnitConverter.convertTemperature(value, from, to)
+                        else -> throw IllegalArgumentException("Categoría no válida")
+                    }
+                    Toast.makeText(this@MainActivity, "Resultado: ${FinancialCalculator.format(result)} $to", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Revisa los valores", Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+    }
+
+    private fun updateUnitSpinners(categoryPosition: Int, fromSpinner: Spinner, toSpinner: Spinner) {
+        val units = when (categoryPosition) {
+            0 -> arrayOf<CharSequence>("mm", "cm", "m", "km", "in", "ft", "yd", "mi")
+            1 -> arrayOf<CharSequence>("mg", "g", "kg", "t", "lb", "oz")
+            2 -> arrayOf<CharSequence>("C", "F", "K")
+            else -> arrayOf<CharSequence>()
+        }
+        val fromAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, units)
+        fromAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        fromSpinner.adapter = fromAdapter
+        val toAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, units)
+        toAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        toSpinner.adapter = toAdapter
+        if (units.size > 1) {
+            toSpinner.setSelection(1)
+        }
+    }
+
+    private fun parseValues(text: String): List<Double> {
+        val result = ArrayList<Double>()
+        for (part in text.split(",")) {
+            val trimmed = part.trim()
+            if (trimmed.isNotEmpty()) {
+                result.add(trimmed.toDouble())
+            }
+        }
+        if (result.isEmpty()) {
+            throw IllegalArgumentException("Debes ingresar valores")
+        }
+        return result
+    }
+
+    private fun formatMode(values: List<Double>): String {
+        if (values.isEmpty()) {
+            return "Sin moda"
+        }
+        val builder = StringBuilder("[")
+        for (i in values.indices) {
+            if (i > 0) {
+                builder.append(", ")
+            }
+            builder.append(FinancialCalculator.format(values[i]))
+        }
+        builder.append("]")
+        return builder.toString()
     }
 
     private fun recordCalculation() {
